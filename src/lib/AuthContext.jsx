@@ -16,7 +16,7 @@ export const AuthProvider = ({ children }) => {
 
   const login    = async (creds) => { const u = await auth.login(creds);    setUser(u); return u; };
   const register = async (data)  => { const u = await auth.register(data);  setUser(u); return u; };
-  const logout   = ()            => auth.logout();
+  const logout   = async ()      => { setUser(null); await auth.logout(); };
   const updateUser = async (data) => { const u = await auth.updateMe(data); setUser(u); return u; };
 
   return (

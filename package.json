@@ -4,9 +4,17 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev-all.mjs",
+    "dev:web": "vite",
+    "dev:api": "node server/index.js",
+    "dev:all": "node scripts/dev-all.mjs",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "start:api": "node server/index.js",
+    "start": "node server/index.js",
+    "cf:pages:dev": "npx wrangler pages dev dist",
+    "cf:d1:migrate:local": "npx wrangler d1 execute hndb --local --file=./migrations/0001_init.sql",
+    "cf:d1:migrate:remote": "npx wrangler d1 execute hndb --remote --file=./migrations/0001_init.sql"
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.2.3",

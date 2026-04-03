@@ -5,6 +5,7 @@ import { Button, Input, Label, Card, CardContent } from '@/components/ui/index';
 import { Loader2, Mail, Lock, User, Eye, EyeOff, CheckCircle, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { requestLocation } from '@/api/localStore';
+import { DEMO_LOGIN_ENABLED, loginWithDemoAccount } from '@/demo/demoLogin';
 
 function PasswordStrength({ password }) {
   const checks = [
@@ -80,6 +81,19 @@ export default function LoginRegister() {
       navigate('/');
     } catch (err) {
       toast.error(err.message || 'Fehler beim Anmelden.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDemoLogin = async () => {
+    setLoading(true);
+    try {
+      await loginWithDemoAccount({ login, register });
+      toast.success('Demo-Login aktiv.');
+      navigate('/');
+    } catch (err) {
+      toast.error(err.message || 'Demo-Login fehlgeschlagen.');
     } finally {
       setLoading(false);
     }
@@ -204,6 +218,33 @@ export default function LoginRegister() {
               <Button type="submit" className="w-full h-12 rounded-xl text-base font-semibold" disabled={loading}>
                 {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : (mode === 'login' ? 'Anmelden' : 'Konto erstellen')}
               </Button>
+
+              {/* DEMO LOGIN START */}
+              {mode === 'login' && DEMO_LOGIN_ENABLED && (
+                <div className="space-y-3">
+                  <div className="relative">
+                    <div className="absolute inset-0 flex items-center">
+                      <span className="w-full border-t border-border" />
+                    </div>
+                    <div className="relative flex justify-center text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+                      <span className="bg-card px-3">Demo</span>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full h-12 rounded-xl"
+                    onClick={handleDemoLogin}
+                    disabled={loading}
+                  >
+                    {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Ohne Login fortfahren'}
+                  </Button>
+                  <p className="text-center text-xs text-muted-foreground">
+                    Temporärer Demo-Bypass. Entfernen: Import und diesen Block löschen.
+                  </p>
+                </div>
+              )}
+              {/* DEMO LOGIN END */}
             </form>
           </CardContent>
         </Card>

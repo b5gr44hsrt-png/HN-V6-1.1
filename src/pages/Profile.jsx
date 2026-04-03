@@ -7,17 +7,25 @@ import { Button, Card, CardContent, Avatar, AvatarFallback, AvatarImage, Badge, 
 import { Star, ShieldCheck, MapPin, Settings, LogOut, ClipboardList, Wrench, Loader2, Zap, Eye, EyeOff } from 'lucide-react';
 import TaskCard from '@/components/tasks/TaskCard';
 import ReviewCard from '@/components/reviews/ReviewCard';
+import { toast } from 'sonner';
 
 export default function Profile() {
   const { user, logout, updateUser } = useAuth();
-  const [hideHelpedCount, setHideHelpedCount] = useState(() => {
-    return localStorage.getItem('hn_hide_helped') === '1';
-  });
+  const [hideHelpedCount, setHideHelpedCount] = useState(false);
 
-  const toggleHideHelped = () => {
+  useEffect(() => {
+    setHideHelpedCount(!!user?.hide_helped);
+  }, [user?.hide_helped]);
+
+  const toggleHideHelped = async () => {
     const next = !hideHelpedCount;
     setHideHelpedCount(next);
-    localStorage.setItem('hn_hide_helped', next ? '1' : '0');
+    try {
+      await updateUser({ hide_helped: next });
+    } catch (error) {
+      setHideHelpedCount(!next);
+      toast.error(error.message || 'Einstellung konnte nicht gespeichert werden.');
+    }
   };
 
   const { data: myTasks = [] } = useQuery({

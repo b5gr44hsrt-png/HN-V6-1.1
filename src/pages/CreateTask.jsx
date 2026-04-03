@@ -26,19 +26,33 @@ export default function CreateTask() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
-    const { file_url } = await integrations.Core.UploadFile({ file });
-    updateField('image_urls', [...form.image_urls, file_url]);
-    setUploading(false);
+    try {
+      const { file_url } = await integrations.Core.UploadFile({ file });
+      updateField('image_urls', [...form.image_urls, file_url]);
+    } catch (error) {
+      toast.error(error.message || 'Bild konnte nicht hochgeladen werden.');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const createMutation = useMutation({
     mutationFn: async (data) => {
       const loc = user.location_lat ? { location_lat: user.location_lat, location_lng: user.location_lng } : {};
-      return entities.Task.create({ ...data, ...loc, creator_name: user.full_name, creator_phone: user.phone || '', created_by: user.email });
+      return entities.Task.create({
+        ...data,
+        ...loc,
+        creator_name: user.full_name,
+        creator_phone: user.phone || '',
+        creator_hide_phone: !!user.hide_phone,
+      });
     },
     onSuccess: (task) => {
       toast.success('Auftrag erstellt!');
       navigate(`/auftrag/${task.id}`);
+    },
+    onError: (error) => {
+      toast.error(error.message || 'Auftrag konnte nicht erstellt werden.');
     },
   });
 

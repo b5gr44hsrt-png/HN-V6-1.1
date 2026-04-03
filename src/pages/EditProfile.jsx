@@ -24,9 +24,14 @@ export default function EditProfile() {
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0]; if (!file) return;
     setUploading(true);
-    const { file_url } = await integrations.Core.UploadFile({ file });
-    setForm(p => ({ ...p, profile_image: file_url }));
-    setUploading(false);
+    try {
+      const { file_url } = await integrations.Core.UploadFile({ file });
+      setForm(p => ({ ...p, profile_image: file_url }));
+    } catch (error) {
+      toast.error(error.message || 'Profilbild konnte nicht hochgeladen werden.');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleLocate = async () => {
@@ -43,10 +48,15 @@ export default function EditProfile() {
 
   const handleSave = async () => {
     setSaving(true);
-    await updateUser(form);
-    toast.success('Profil aktualisiert!');
-    setSaving(false);
-    navigate('/profil');
+    try {
+      await updateUser(form);
+      toast.success('Profil aktualisiert!');
+      navigate('/profil');
+    } catch (error) {
+      toast.error(error.message || 'Profil konnte nicht gespeichert werden.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (

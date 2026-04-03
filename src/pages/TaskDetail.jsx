@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { entities, auth } from '@/api/localStore';
+import { entities } from '@/api/localStore';
 import { useAuth } from '@/lib/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Badge, Card, CardContent, Avatar, AvatarFallback } from '@/components/ui/index';
@@ -22,14 +22,28 @@ export default function TaskDetail() {
   const { data: task, isLoading } = useQuery({
     queryKey: ['task', taskId],
     queryFn: async () => {
-      const items = await entities.Task.filter({ id: taskId });
-      return items[0] || null;
+      try {
+        return await entities.Task.get(taskId);
+      } catch (error) {
+        if (error?.status === 404) return null;
+        throw error;
+      }
     },
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => entities.Task.update(id, data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['task', taskId] }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['task', taskId] }),
+        queryClient.invalidateQueries({ queryKey: ['tasks'] }),
+        queryClient.invalidateQueries({ queryKey: ['myTasks'] }),
+        queryClient.invalidateQueries({ queryKey: ['myHelperTasks'] }),
+      ]);
+    },
+    onError: (error) => {
+      toast.error(error.message || 'Auftrag konnte nicht aktualisiert werden.');
+    },
   });
 
   if (isLoading) return <div className="flex items-center justify-center min-h-[50vh]"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
@@ -49,11 +63,28 @@ export default function TaskDetail() {
   const canSeeContact = isOwner || isAssigned; // address + phone only after task accepted
 
   const handleAcceptTask = async () => {
-    updateMutation.mutate({ id: task.id, data: { status: 'angenommen', assigned_to: currentUser.email, assigned_to_name: currentUser.full_name } });
-    toast.success('Auftrag angenommen!');
+    try {
+      await updateMutation.mutateAsync({
+        id: task.id,
+        data: { status: 'angenommen', assigned_to: currentUser.email, assigned_to_name: currentUser.full_name },
+      });
+      toast.success('Auftrag angenommen!');
+    } catch {}
   };
-  const handleMarkComplete = () => { updateMutation.mutate({ id: task.id, data: { status: 'erledigt' } }); toast.success('Auftrag als erledigt markiert!'); };
-  const handleStartWork = () => { updateMutation.mutate({ id: task.id, data: { status: 'in_bearbeitung' } }); toast.success('Status aktualisiert!'); };
+
+  const handleMarkComplete = async () => {
+    try {
+      await updateMutation.mutateAsync({ id: task.id, data: { status: 'erledigt' } });
+      toast.success('Auftrag als erledigt markiert!');
+    } catch {}
+  };
+
+  const handleStartWork = async () => {
+    try {
+      await updateMutation.mutateAsync({ id: task.id, data: { status: 'in_bearbeitung' } });
+      toast.success('Status aktualisiert!');
+    } catch {}
+  };
 
   const formatPrice = () => {
     if (task.price_type === 'verhandlungsbasis') return 'Verhandlungsbasis';
@@ -160,7 +191,7 @@ export default function TaskDetail() {
         </Card>
       )}
 
-      {canSeeContact && task.status !== 'offen' && task.creator_phone && localStorage.getItem('hn_hide_phone') !== '1' && (
+      {canSeeContact && task.status !== 'offen' && task.creator_phone && !task.creator_hide_phone && (
         <Card className="mb-6">
           <CardContent className="p-5">
             <h3 className="font-semibold mb-2">📞 Telefonnummer</h3>
