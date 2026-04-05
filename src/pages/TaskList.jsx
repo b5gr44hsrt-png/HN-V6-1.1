@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { entities, haversineKm, requestLocation } from '@/api/localStore';
 import { useAuth } from '@/lib/AuthContext';
@@ -16,13 +16,13 @@ export default function TaskList() {
   const urlParams = new URLSearchParams(window.location.search);
   const initialCategory = urlParams.get('kategorie') || 'all';
 
-  const [searchQuery, setSearchQuery]         = useState('');
+  const [searchQuery, setSearchQuery]           = useState('');
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
-  const [showUrgentOnly, setShowUrgentOnly]   = useState(false);
-  const [showFilters, setShowFilters]         = useState(false);
-  const [viewMode, setViewMode]               = useState('list');
-  const [radius, setRadius]                   = useState(10);
-  const [locating, setLocating]               = useState(false);
+  const [showUrgentOnly, setShowUrgentOnly]     = useState(false);
+  const [showFilters, setShowFilters]           = useState(false);
+  const [viewMode, setViewMode]                 = useState('list');
+  const [radius, setRadius]                     = useState(10);
+  const [locating, setLocating]                 = useState(false);
 
   const { data: tasks = [], isLoading } = useQuery({
     queryKey: ['tasks'],
@@ -48,7 +48,6 @@ export default function TaskList() {
       const matchSearch = !q || task.title?.toLowerCase().includes(q) || task.description?.toLowerCase().includes(q) || task.location_district?.toLowerCase().includes(q);
       const matchCat    = selectedCategory === 'all' || task.category === selectedCategory;
       const matchUrgent = !showUrgentOnly || task.is_urgent;
-      // radius filter only if user has location AND task has location
       let matchRadius = true;
       if (userLat && userLng && task.location_lat && task.location_lng) {
         matchRadius = haversineKm(userLat, userLng, task.location_lat, task.location_lng) <= radius;
@@ -74,7 +73,6 @@ export default function TaskList() {
         )}
       </div>
 
-      {/* Radius Chips */}
       {userLat && (
         <div className="flex gap-2 mb-4 flex-wrap">
           <span className="text-xs text-muted-foreground self-center">Umkreis:</span>
@@ -90,7 +88,6 @@ export default function TaskList() {
         </div>
       )}
 
-      {/* Search & Filter Bar */}
       <div className="flex gap-3 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />

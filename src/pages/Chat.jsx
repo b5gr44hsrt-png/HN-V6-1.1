@@ -27,7 +27,7 @@ export default function Chat() {
   const { data: messages = [], isLoading } = useQuery({
     queryKey: ['messages', taskId],
     queryFn: () => entities.ChatMessage.filter({ task_id: taskId }, 'created_date', 200),
-    refetchInterval: 3000, // In production: replace with WebSocket
+    refetchInterval: 3000,
   });
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
@@ -40,7 +40,10 @@ export default function Chat() {
   const handleSend = () => {
     if (!newMessage.trim() || !user || !task) return;
     if (newMessage.length > 1000) { toast.error('Nachricht ist zu lang (max. 1000 Zeichen).'); return; }
+    const isParticipant = user.email === task.created_by || user.email === task.assigned_to;
+    if (!isParticipant) { toast.error('Du bist kein Teilnehmer dieses Auftrags.'); return; }
     const receiverEmail = user.email === task.created_by ? task.assigned_to : task.created_by;
+    if (!receiverEmail) { toast.error('Kein Chat-Partner verfügbar.'); return; }
     sendMutation.mutate({
       task_id: taskId,
       sender_email: user.email,
@@ -61,7 +64,6 @@ export default function Chat() {
 
   return (
     <div className="max-w-2xl mx-auto flex flex-col h-[calc(100vh-64px)]">
-      {/* Header */}
       <div className="flex items-center gap-3 p-4 border-b bg-card sticky top-16 z-10">
         <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
           <ArrowLeft className="w-5 h-5" />
@@ -91,7 +93,6 @@ export default function Chat() {
         </div>
       </div>
 
-      {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-3">
         {isLoading
           ? <div className="flex items-center justify-center h-full"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
@@ -122,7 +123,6 @@ export default function Chat() {
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input */}
       <div className="p-4 border-t bg-card">
         <div className="flex gap-2">
           <Input

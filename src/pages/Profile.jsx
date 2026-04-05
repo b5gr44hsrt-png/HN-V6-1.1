@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { entities } from '@/api/localStore';
 import { useAuth } from '@/lib/AuthContext';
 import { useQuery } from '@tanstack/react-query';
@@ -7,25 +7,17 @@ import { Button, Card, CardContent, Avatar, AvatarFallback, AvatarImage, Badge, 
 import { Star, ShieldCheck, MapPin, Settings, LogOut, ClipboardList, Wrench, Loader2, Zap, Eye, EyeOff } from 'lucide-react';
 import TaskCard from '@/components/tasks/TaskCard';
 import ReviewCard from '@/components/reviews/ReviewCard';
-import { toast } from 'sonner';
 
 export default function Profile() {
-  const { user, logout, updateUser } = useAuth();
-  const [hideHelpedCount, setHideHelpedCount] = useState(false);
+  const { user, logout } = useAuth();
+  const [hideHelpedCount, setHideHelpedCount] = useState(() => {
+    return localStorage.getItem('hn_hide_helped') === '1';
+  });
 
-  useEffect(() => {
-    setHideHelpedCount(!!user?.hide_helped);
-  }, [user?.hide_helped]);
-
-  const toggleHideHelped = async () => {
+  const toggleHideHelped = () => {
     const next = !hideHelpedCount;
     setHideHelpedCount(next);
-    try {
-      await updateUser({ hide_helped: next });
-    } catch (error) {
-      setHideHelpedCount(!next);
-      toast.error(error.message || 'Einstellung konnte nicht gespeichert werden.');
-    }
+    localStorage.setItem('hn_hide_helped', next ? '1' : '0');
   };
 
   const { data: myTasks = [] } = useQuery({

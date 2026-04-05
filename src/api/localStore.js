@@ -1,246 +1,319 @@
-const API_BASE = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
-const SESSION_TOKEN_KEY = 'hn_api_token';
-const LEGACY_USERS_KEY = 'hn_users';
+// ── HilfeNebenan Local Data Store ─────────────────────────────────────────────
+// Uses localStorage for persistence (Demo/Prototype)
 
-function getSessionToken() {
-  return localStorage.getItem(SESSION_TOKEN_KEY);
+import { v4 as uuidv4 } from 'uuid';
+
+function load(key) {
+  try { return JSON.parse(localStorage.getItem(key) || '[]'); }
+  catch { return []; }
+}
+function loadObj(key, fallback = null) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+  catch { return fallback; }
+}
+function save(key, data) { localStorage.setItem(key, JSON.stringify(data)); }
+function now() { return new Date().toISOString(); }
+
+// ── Password Hashing (SHA-256 + Salt via Web Crypto API) ─────────────────────
+async function generateSalt() {
+  const array = new Uint8Array(16);
+  crypto.getRandomValues(array);
+  return Array.from(array, b => b.toString(16).padStart(2, '0')).join('');
 }
 
-function setSessionToken(token) {
-  if (token) localStorage.setItem(SESSION_TOKEN_KEY, token);
+async function hashPassword(password, salt) {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(salt + password);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-function clearSessionToken() {
-  localStorage.removeItem(SESSION_TOKEN_KEY);
+// ── Session Configuration ────────────────────────────────────────────────────
+const SESSION_KEY = 'hn_session';
+const USERS_KEY   = 'hn_users';
+const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+// ── Rate Limiting (in-memory, resets on page reload) ─────────────────────────
+const loginAttempts = new Map();
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCKOUT_MS = 15 * 60 * 1000;
+
+function checkRateLimit(email) {
+  const key = email.toLowerCase();
+  const record = loginAttempts.get(key);
+  if (!record) return true;
+  if (Date.now() - record.firstAttempt > LOGIN_LOCKOUT_MS) {
+    loginAttempts.delete(key);
+    return true;
+  }
+  return record.count < MAX_LOGIN_ATTEMPTS;
 }
 
-function normalizeEmail(value) {
-  return String(value || '').trim().toLowerCase();
-}
-
-function safeParseResponse(text) {
-  if (!text) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return text;
+function recordLoginAttempt(email) {
+  const key = email.toLowerCase();
+  const record = loginAttempts.get(key);
+  if (!record || Date.now() - record.firstAttempt > LOGIN_LOCKOUT_MS) {
+    loginAttempts.set(key, { count: 1, firstAttempt: Date.now() });
+  } else {
+    record.count++;
   }
 }
 
-function loadLegacyUsers() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(LEGACY_USERS_KEY) || '[]');
-    return Array.isArray(raw) ? raw : [];
-  } catch {
-    return [];
-  }
+function clearLoginAttempts(email) {
+  loginAttempts.delete(email.toLowerCase());
 }
 
-function toRequestError(response, data) {
-  if (data && typeof data === 'object' && 'message' in data) return data;
-  if (typeof data === 'string' && data.trim()) {
-    return { status: response.status, message: data.trim() };
-  }
-
-  if (response.status === 0) {
-    return { status: 0, message: 'Die API ist derzeit nicht erreichbar.' };
-  }
-
-  return {
-    status: response.status,
-    message: `Request fehlgeschlagen (${response.status}).`,
-  };
+function sanitizeString(str, maxLength = 500) {
+  if (typeof str !== 'string') return '';
+  return str.trim().slice(0, maxLength);
 }
 
-async function api(path, { method = 'GET', body, auth = false } = {}) {
-  const headers = {
-    'Content-Type': 'application/json',
-  };
-
-  if (auth) {
-    const token = getSessionToken();
-    if (!token) throw { status: 401, message: 'Nicht angemeldet.' };
-    headers.Authorization = `Bearer ${token}`;
-  }
-
-  let response;
-  try {
-    response = await fetch(`${API_BASE}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    throw { status: 0, message: 'Die API ist derzeit nicht erreichbar.' };
-  }
-
-  const text = await response.text();
-  const data = safeParseResponse(text);
-
-  if (response.status === 401) {
-    clearSessionToken();
-  }
-
-  if (!response.ok) {
-    throw toRequestError(response, data);
-  }
-
-  return data;
+function isValidSession(session) {
+  if (!session || !session.userId || !session.loginTime) return false;
+  const elapsed = Date.now() - new Date(session.loginTime).getTime();
+  return elapsed < SESSION_MAX_AGE_MS;
 }
 
-function buildLegacyUserPatch(legacyUser) {
-  const patch = {
-    bio: legacyUser.bio || '',
-    skills: Array.isArray(legacyUser.skills) ? legacyUser.skills : [],
-    profile_image: legacyUser.profile_image || '',
-    location_district: legacyUser.location_district || '',
-    location_lat: legacyUser.location_lat ?? null,
-    location_lng: legacyUser.location_lng ?? null,
-    phone: legacyUser.phone || '',
-    hide_helped: Boolean(legacyUser.hide_helped),
-    hide_phone: Boolean(legacyUser.hide_phone),
-    notif_new_tasks: legacyUser.notif_new_tasks ?? true,
-    notif_messages: legacyUser.notif_messages ?? true,
-    notif_updates: legacyUser.notif_updates ?? true,
-    is_verified: Boolean(legacyUser.is_verified),
-    is_pro: Boolean(legacyUser.is_pro),
-    is_premium: Boolean(legacyUser.is_premium),
-    boost_credits: Number.isFinite(Number(legacyUser.boost_credits)) ? Number(legacyUser.boost_credits) : 0,
-  };
+const ALLOWED_PROFILE_FIELDS = [
+  'bio', 'skills', 'profile_image', 'location_district',
+  'location_lat', 'location_lng', 'phone',
+];
 
-  return Object.fromEntries(
-    Object.entries(patch).filter(([, value]) => value !== undefined)
-  );
-}
-
-async function tryLegacyLoginMigration(creds) {
-  const legacyUser = loadLegacyUsers().find(
-    (user) =>
-      normalizeEmail(user.email) === normalizeEmail(creds.email) &&
-      user.password === creds.password
-  );
-
-  if (!legacyUser) return null;
-
-  let result;
-  try {
-    result = await api('/auth/register', {
-      method: 'POST',
-      body: {
-        email: normalizeEmail(legacyUser.email),
-        password: creds.password,
-        full_name: String(legacyUser.full_name || legacyUser.email || 'Nutzer').trim(),
-      },
-    });
-  } catch (error) {
-    if (error?.status === 409) return null;
-    throw error;
-  }
-
-  setSessionToken(result.token);
-
-  const patch = buildLegacyUserPatch(legacyUser);
-  if (!Object.keys(patch).length) return result.user;
-
-  return api('/auth/me', { method: 'PATCH', body: patch, auth: true });
-}
-
+// ── Auth ───────────────────────────────────────────────────────────────────────
 export const auth = {
-  async me() {
-    return api('/auth/me', { auth: true });
+  me() {
+    const session = loadObj(SESSION_KEY);
+    if (!isValidSession(session)) {
+      localStorage.removeItem(SESSION_KEY);
+      return Promise.reject({ status: 401 });
+    }
+    const users = load(USERS_KEY);
+    const user = users.find(u => u.id === session.userId);
+    if (!user) return Promise.reject({ status: 401 });
+    const { password_hash, password_salt, ...safeUser } = user;
+    return Promise.resolve(safeUser);
   },
-  async register(data) {
-    const result = await api('/auth/register', {
-      method: 'POST',
-      body: {
-        ...data,
-        email: normalizeEmail(data.email),
-      },
-    });
-    setSessionToken(result.token);
-    return result.user;
-  },
-  async login(creds) {
-    const normalizedCreds = {
-      ...creds,
-      email: normalizeEmail(creds.email),
+  async register({ email, password, full_name }) {
+    const users = load(USERS_KEY);
+    if (users.find(u => u.email.toLowerCase() === email.toLowerCase())) {
+      return Promise.reject({ message: 'Registrierung fehlgeschlagen. Bitte versuche es erneut oder melde dich an.' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return Promise.reject({ message: 'Bitte gib eine gültige E-Mail-Adresse ein.' });
+    }
+    const cleanName = sanitizeString(full_name, 100);
+    if (!cleanName) {
+      return Promise.reject({ message: 'Bitte gib einen gültigen Namen ein.' });
+    }
+    if (password.length < 8 || password.length > 128 || !/[A-Z]/.test(password) || !/[0-9]/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+      return Promise.reject({ message: 'Passwort erfüllt nicht die Mindestanforderungen.' });
+    }
+    const salt = await generateSalt();
+    const hash = await hashPassword(password, salt);
+    const user = {
+      id: uuidv4(),
+      email: email.toLowerCase().trim().slice(0, 254),
+      password_hash: hash,
+      password_salt: salt,
+      full_name: cleanName,
+      bio: '',
+      skills: [],
+      profile_image: '',
+      location_district: '',
+      location_lat: null,
+      location_lng: null,
+      phone: '',
+      is_verified: false,
+      is_pro: false,
+      is_premium: false,
+      boost_credits: 0,
+      consent_agb: now(),
+      consent_datenschutz: now(),
+      created_date: now(),
     };
-
-    try {
-      const result = await api('/auth/login', { method: 'POST', body: normalizedCreds });
-      setSessionToken(result.token);
-      return result.user;
-    } catch (error) {
-      if (error?.status === 401) {
-        const migratedUser = await tryLegacyLoginMigration(normalizedCreds);
-        if (migratedUser) return migratedUser;
+    users.push(user);
+    save(USERS_KEY, users);
+    save(SESSION_KEY, { userId: user.id, loginTime: now() });
+    const { password_hash: _h, password_salt: _s, ...safeUser } = user;
+    return Promise.resolve(safeUser);
+  },
+  async login({ email, password }) {
+    if (!checkRateLimit(email)) {
+      return Promise.reject({ message: 'Zu viele Anmeldeversuche. Bitte warte 15 Minuten.' });
+    }
+    const users = load(USERS_KEY);
+    const user = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+    if (!user) {
+      recordLoginAttempt(email);
+      return Promise.reject({ message: 'E-Mail oder Passwort falsch.' });
+    }
+    let passwordMatch = false;
+    if (user.password_hash && user.password_salt) {
+      const hash = await hashPassword(password, user.password_salt);
+      passwordMatch = hash === user.password_hash;
+    } else if (user.password) {
+      passwordMatch = user.password === password;
+      if (passwordMatch) {
+        const salt = await generateSalt();
+        const hash = await hashPassword(password, salt);
+        const idx = users.findIndex(u => u.id === user.id);
+        users[idx].password_hash = hash;
+        users[idx].password_salt = salt;
+        delete users[idx].password;
+        save(USERS_KEY, users);
       }
-      throw error;
     }
-  },
-  async updateMe(data) {
-    return api('/auth/me', { method: 'PATCH', body: data, auth: true });
-  },
-  async exportData() {
-    return api('/account/export', { auth: true });
-  },
-  async deleteAccount() {
-    return api('/account', { method: 'DELETE', auth: true });
-  },
-  async logout() {
-    try {
-      await api('/auth/logout', { method: 'POST', auth: true });
-    } catch {
-      // Clear local state even if the API is currently unavailable.
+    if (!passwordMatch) {
+      recordLoginAttempt(email);
+      return Promise.reject({ message: 'E-Mail oder Passwort falsch.' });
     }
-    clearSessionToken();
+    clearLoginAttempts(email);
+    save(SESSION_KEY, { userId: user.id, loginTime: now() });
+    const { password_hash: _h, password_salt: _s, password: _p, ...safeUser } = user;
+    return Promise.resolve(safeUser);
+  },
+  updateMe(data) {
+    const session = loadObj(SESSION_KEY);
+    if (!isValidSession(session)) return Promise.reject({ status: 401 });
+    const users = load(USERS_KEY);
+    const idx = users.findIndex(u => u.id === session.userId);
+    if (idx === -1) return Promise.reject({ status: 401 });
+    const safeData = {};
+    for (const key of ALLOWED_PROFILE_FIELDS) {
+      if (key in data) {
+        if (typeof data[key] === 'string') {
+          safeData[key] = sanitizeString(data[key], key === 'bio' ? 1000 : 200);
+        } else if (key === 'skills' && Array.isArray(data[key])) {
+          safeData[key] = data[key].filter(s => typeof s === 'string').map(s => sanitizeString(s, 100)).slice(0, 20);
+        } else if ((key === 'location_lat' || key === 'location_lng') && (typeof data[key] === 'number' || data[key] === null)) {
+          safeData[key] = data[key];
+        }
+      }
+    }
+    users[idx] = { ...users[idx], ...safeData };
+    save(USERS_KEY, users);
+    const { password_hash: _h, password_salt: _s, password: _p, ...safeUser } = users[idx];
+    return Promise.resolve(safeUser);
+  },
+  logout() {
+    localStorage.removeItem(SESSION_KEY);
     window.location.href = '/';
   },
   isLoggedIn() {
-    return !!getSessionToken();
+    const session = loadObj(SESSION_KEY);
+    return isValidSession(session);
   },
 };
 
-function makeEntity(entityName) {
+// ── Helper: get current user ID from session ────────────────────────────────
+function getCurrentUserId() {
+  const session = loadObj(SESSION_KEY);
+  if (!isValidSession(session)) return null;
+  return session.userId;
+}
+
+function getCurrentUserEmail() {
+  const userId = getCurrentUserId();
+  if (!userId) return null;
+  const users = load(USERS_KEY);
+  const user = users.find(u => u.id === userId);
+  return user?.email || null;
+}
+
+// ── Generic entity factory ────────────────────────────────────────────────────
+function makeEntity(storageKey) {
   return {
     filter(conditions = {}, sortField, limit) {
-      const params = new URLSearchParams();
-      Object.entries(conditions).forEach(([key, value]) => {
-        if (value !== undefined && value !== null) params.set(key, String(value));
-      });
-      if (sortField) params.set('sort', sortField);
-      if (limit) params.set('limit', String(limit));
-      const query = params.toString();
-      return api(`/entities/${entityName}${query ? `?${query}` : ''}`);
+      let items = load(storageKey);
+      for (const [key, val] of Object.entries(conditions)) {
+        items = items.filter(i => i[key] === val);
+      }
+      if (sortField) {
+        const desc = sortField.startsWith('-');
+        const field = desc ? sortField.slice(1) : sortField;
+        items.sort((a, b) => {
+          if (a[field] < b[field]) return desc ? 1 : -1;
+          if (a[field] > b[field]) return desc ? -1 : 1;
+          return 0;
+        });
+      }
+      if (limit) items = items.slice(0, limit);
+      return Promise.resolve(items);
     },
     get(id) {
-      return api(`/entities/${entityName}/${id}`);
+      const items = load(storageKey);
+      return Promise.resolve(items.find(i => i.id === id) || null);
     },
     create(data) {
-      return api(`/entities/${entityName}`, { method: 'POST', body: data, auth: true });
+      const items = load(storageKey);
+      const userEmail = getCurrentUserEmail();
+      if (!userEmail) return Promise.reject(new Error('Nicht eingeloggt'));
+      const newItem = {
+        id: uuidv4(),
+        created_date: now(),
+        updated_date: now(),
+        created_by: userEmail,
+        ...data,
+      };
+      items.push(newItem);
+      save(storageKey, items);
+      return Promise.resolve(newItem);
     },
     update(id, data) {
-      return api(`/entities/${entityName}/${id}`, { method: 'PATCH', body: data, auth: true });
+      const items = load(storageKey);
+      const idx = items.findIndex(i => i.id === id);
+      if (idx === -1) return Promise.reject(new Error('Not found'));
+      const userEmail = getCurrentUserEmail();
+      if (!userEmail) return Promise.reject(new Error('Nicht eingeloggt'));
+      const item = items[idx];
+      const isOwner = item.created_by === userEmail;
+      const isAssigned = item.assigned_to === userEmail;
+      if (!isOwner && !isAssigned) {
+        return Promise.reject(new Error('Keine Berechtigung'));
+      }
+      items[idx] = { ...items[idx], ...data, updated_date: now() };
+      save(storageKey, items);
+      return Promise.resolve(items[idx]);
     },
     delete(id) {
-      return api(`/entities/${entityName}/${id}`, { method: 'DELETE', auth: true });
+      const items = load(storageKey);
+      const item = items.find(i => i.id === id);
+      if (!item) return Promise.reject(new Error('Not found'));
+      const userEmail = getCurrentUserEmail();
+      if (!userEmail || item.created_by !== userEmail) {
+        return Promise.reject(new Error('Keine Berechtigung'));
+      }
+      save(storageKey, items.filter(i => i.id !== id));
+      return Promise.resolve({ success: true });
     },
   };
 }
 
 export const entities = {
-  Task: makeEntity('Task'),
-  Review: makeEntity('Review'),
-  ChatMessage: makeEntity('ChatMessage'),
+  Task: makeEntity('hn_tasks'),
+  Review: makeEntity('hn_reviews'),
+  ChatMessage: makeEntity('hn_messages'),
 };
+
+// ── File upload (base64 – demo only) ──────────────────────────────────────────
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 export const integrations = {
   Core: {
     UploadFile({ file }) {
-      if (file.size > 5 * 1024 * 1024) {
+      if (file.size > MAX_FILE_SIZE) {
         return Promise.reject(new Error('Datei zu groß. Max. 5 MB erlaubt.'));
       }
-
+      if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+        return Promise.reject(new Error('Nur JPEG, PNG, WebP und GIF Dateien sind erlaubt.'));
+      }
+      const ext = file.name?.split('.').pop()?.toLowerCase();
+      const allowedExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+      if (ext && !allowedExtensions.includes(ext)) {
+        return Promise.reject(new Error('Ungültige Dateiendung.'));
+      }
       return new Promise((resolve) => {
         const reader = new FileReader();
         reader.onload = (e) => resolve({ file_url: e.target.result });
@@ -250,24 +323,26 @@ export const integrations = {
   },
 };
 
+// ── Location helpers ───────────────────────────────────────────────────────────
 export function haversineKm(lat1, lng1, lat2, lng2) {
   const R = 6371;
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLng = (lng2 - lng1) * Math.PI / 180;
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
 
 export function requestLocation() {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject('Geolocation nicht unterstützt');
     navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-      (err) => reject(err.message)
+      pos => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      err => reject(err.message)
     );
   });
 }
 
+// ── Monetization ──────────────────────────────────────────────────────────────
 export const pricing = {
   BOOST_PRICE_EUR: 1.99,
   PRO_PRICE_EUR: 4.99,

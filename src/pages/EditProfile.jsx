@@ -10,10 +10,10 @@ import { toast } from 'sonner';
 export default function EditProfile() {
   const navigate = useNavigate();
   const { user, updateUser } = useAuth();
-  const [saving, setSaving]     = useState(false);
+  const [saving, setSaving]       = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const [form, setForm]         = useState({
+  const [locating, setLocating]   = useState(false);
+  const [form, setForm]           = useState({
     bio: '', skills: [], profile_image: '', location_district: '', phone: '',
   });
 
@@ -27,8 +27,8 @@ export default function EditProfile() {
     try {
       const { file_url } = await integrations.Core.UploadFile({ file });
       setForm(p => ({ ...p, profile_image: file_url }));
-    } catch (error) {
-      toast.error(error.message || 'Profilbild konnte nicht hochgeladen werden.');
+    } catch (err) {
+      toast.error(err.message || 'Fehler beim Hochladen.');
     } finally {
       setUploading(false);
     }
@@ -48,15 +48,10 @@ export default function EditProfile() {
 
   const handleSave = async () => {
     setSaving(true);
-    try {
-      await updateUser(form);
-      toast.success('Profil aktualisiert!');
-      navigate('/profil');
-    } catch (error) {
-      toast.error(error.message || 'Profil konnte nicht gespeichert werden.');
-    } finally {
-      setSaving(false);
-    }
+    await updateUser(form);
+    toast.success('Profil aktualisiert!');
+    setSaving(false);
+    navigate('/profil');
   };
 
   return (
@@ -67,7 +62,6 @@ export default function EditProfile() {
       <h1 className="text-2xl font-bold text-foreground mb-6">Profil bearbeiten</h1>
       <div className="space-y-6">
 
-        {/* Profile Image */}
         <Card>
           <CardHeader><CardTitle className="text-lg">Profilbild</CardTitle></CardHeader>
           <CardContent>
@@ -90,7 +84,6 @@ export default function EditProfile() {
           </CardContent>
         </Card>
 
-        {/* Location */}
         <Card>
           <CardHeader><CardTitle className="text-lg">Standort</CardTitle></CardHeader>
           <CardContent className="space-y-3">
@@ -111,24 +104,22 @@ export default function EditProfile() {
           </CardContent>
         </Card>
 
-        {/* Bio */}
         <Card>
           <CardHeader><CardTitle className="text-lg">Über mich</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div>
-              <Label>Kurzbiografie</Label>
+              <Label>Kurzbiografie <span className="text-xs text-muted-foreground font-normal">({form.bio.length}/1000)</span></Label>
               <Textarea placeholder="Erzähle etwas über dich..." value={form.bio}
-                onChange={e => setForm(p => ({ ...p, bio: e.target.value }))} className="mt-1.5 rounded-xl min-h-[100px]" />
+                onChange={e => setForm(p => ({ ...p, bio: e.target.value.slice(0, 1000) }))} className="mt-1.5 rounded-xl min-h-[100px]" maxLength={1000} />
             </div>
             <div>
               <Label>Telefonnummer (optional)</Label>
-              <Input placeholder="+49..." value={form.phone}
-                onChange={e => setForm(p => ({ ...p, phone: e.target.value }))} className="mt-1.5 rounded-xl h-12" />
+              <Input placeholder="+49..." value={form.phone} maxLength={20}
+                onChange={e => setForm(p => ({ ...p, phone: e.target.value.replace(/[^\d+\-\s()]/g, '').slice(0, 20) }))} className="mt-1.5 rounded-xl h-12" />
             </div>
           </CardContent>
         </Card>
 
-        {/* Skills */}
         <Card>
           <CardHeader><CardTitle className="text-lg">Fähigkeiten & Qualifikationen</CardTitle></CardHeader>
           <CardContent>

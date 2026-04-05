@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { entities, integrations } from '@/api/localStore';
 import { useAuth } from '@/lib/AuthContext';
@@ -16,7 +16,13 @@ const initialForm = {
 
 export default function CreateTask() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isGuest, isLoading } = useAuth();
+
+  useEffect(() => {
+    if (!isLoading && isGuest) {
+      navigate('/login', { state: { from: '/auftrag-erstellen' } });
+    }
+  }, [isGuest, isLoading, navigate]);
   const [form, setForm] = useState(initialForm);
   const [uploading, setUploading] = useState(false);
 
@@ -25,12 +31,13 @@ export default function CreateTask() {
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (form.image_urls.length >= 5) { toast.error('Maximal 5 Fotos erlaubt.'); return; }
     setUploading(true);
     try {
       const { file_url } = await integrations.Core.UploadFile({ file });
       updateField('image_urls', [...form.image_urls, file_url]);
-    } catch (error) {
-      toast.error(error.message || 'Bild konnte nicht hochgeladen werden.');
+    } catch (err) {
+      toast.error(err.message || 'Fehler beim Hochladen.');
     } finally {
       setUploading(false);
     }
@@ -38,21 +45,12 @@ export default function CreateTask() {
 
   const createMutation = useMutation({
     mutationFn: async (data) => {
-      const loc = user.location_lat ? { location_lat: user.location_lat, location_lng: user.location_lng } : {};
-      return entities.Task.create({
-        ...data,
-        ...loc,
-        creator_name: user.full_name,
-        creator_phone: user.phone || '',
-        creator_hide_phone: !!user.hide_phone,
-      });
+      const loc = user?.location_lat ? { location_lat: user.location_lat, location_lng: user.location_lng } : {};
+      return entities.Task.create({ ...data, ...loc, creator_name: user?.full_name || 'Anonym', creator_phone: user?.phone || '', created_by: user?.email || '' });
     },
     onSuccess: (task) => {
       toast.success('Auftrag erstellt!');
       navigate(`/auftrag/${task.id}`);
-    },
-    onError: (error) => {
-      toast.error(error.message || 'Auftrag konnte nicht erstellt werden.');
     },
   });
 
@@ -81,19 +79,18 @@ export default function CreateTask() {
       <h1 className="text-2xl font-bold text-foreground mb-6">Auftrag erstellen</h1>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Basic Info */}
         <Card>
           <CardHeader><CardTitle className="text-lg">Grunddaten</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div>
-                <Label>Titel * <span className="text-xs text-muted-foreground font-normal">({form.title.length}/100)</span></Label>
-                <Input placeholder="z.B. Rasenmähen, Möbeltransport..." value={form.title}
-                  onChange={e => updateField('title', e.target.value.slice(0,100))} className="mt-1.5 rounded-xl h-12 text-base" />
+              <Label>Titel * <span className="text-xs text-muted-foreground font-normal">({form.title.length}/100)</span></Label>
+              <Input placeholder="z.B. Rasenmähen, Möbeltransport..." value={form.title}
+                onChange={e => updateField('title', e.target.value.slice(0,100))} className="mt-1.5 rounded-xl h-12 text-base" />
             </div>
             <div>
-              <Label>Beschreibung</Label>
+              <Label>Beschreibung <span className="text-xs text-muted-foreground font-normal">({form.description.length}/2000)</span></Label>
               <Textarea placeholder="Beschreibe deinen Auftrag genauer..." value={form.description}
-                onChange={e => updateField('description', e.target.value)} className="mt-1.5 rounded-xl min-h-[100px]" />
+                onChange={e => updateField('description', e.target.value.slice(0, 2000))} className="mt-1.5 rounded-xl min-h-[100px]" maxLength={2000} />
             </div>
             <div>
               <Label>Kategorie *</Label>
@@ -104,7 +101,6 @@ export default function CreateTask() {
           </CardContent>
         </Card>
 
-        {/* Photos */}
         <Card>
           <CardHeader><CardTitle className="text-lg">Fotos (optional)</CardTitle></CardHeader>
           <CardContent>
@@ -124,7 +120,6 @@ export default function CreateTask() {
           </CardContent>
         </Card>
 
-        {/* Pricing */}
         <Card>
           <CardHeader><CardTitle className="text-lg">Bezahlung</CardTitle></CardHeader>
           <CardContent className="space-y-4">
@@ -150,7 +145,6 @@ export default function CreateTask() {
           </CardContent>
         </Card>
 
-        {/* Location & Time */}
         <Card>
           <CardHeader><CardTitle className="text-lg">Wo & Wann?</CardTitle></CardHeader>
           <CardContent className="space-y-4">
@@ -179,7 +173,6 @@ export default function CreateTask() {
           </CardContent>
         </Card>
 
-        {/* Urgency */}
         <Card>
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">

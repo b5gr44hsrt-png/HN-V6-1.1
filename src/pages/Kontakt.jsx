@@ -24,7 +24,6 @@ export default function Kontakt() {
     if (!form.name || !form.email || !form.message) {
       toast.error('Bitte fülle alle Pflichtfelder aus.'); return;
     }
-    // In production: POST to /api/contact
     toast.success('Nachricht gesendet! (Demo)');
     setSent(true);
   };
@@ -44,9 +43,8 @@ export default function Kontakt() {
         <ArrowLeft className="w-4 h-4 mr-2" /> Zurück
       </Button>
       <h1 className="text-2xl font-bold mb-2">Kontakt & Support</h1>
-      <p className="text-muted-foreground mb-8">Wir helfen dir gerne weiter. Beschreibe dein Anliegen so genau wie möglich.</p>
+      <p className="text-muted-foreground mb-8">Wir helfen dir gerne weiter.</p>
 
-      {/* Quick Links */}
       <div className="grid grid-cols-2 gap-3 mb-8">
         {[
           { icon: HelpCircle, label: 'FAQ lesen', action: () => navigate('/faq') },
@@ -85,7 +83,7 @@ export default function Kontakt() {
             <div>
               <Label>Nachricht *</Label>
               <Textarea className="mt-1.5 rounded-xl min-h-[140px]"
-                placeholder="Beschreibe dein Anliegen so genau wie möglich..."
+                placeholder="Beschreibe dein Anliegen..."
                 value={form.message} onChange={e => set('message', e.target.value)} />
             </div>
             <Button type="submit" className="w-full h-12 rounded-xl gap-2">
@@ -97,7 +95,7 @@ export default function Kontakt() {
 
       <div className="mt-6 flex items-center gap-2 justify-center text-sm text-muted-foreground">
         <Mail className="w-4 h-4" />
-        <span>Oder direkt per E-Mail: <a href="mailto:support@hilfenebenan.de" className="text-primary underline">support@hilfenebenan.de</a></span>
+        <span>Oder direkt: <a href="mailto:support@hilfenebenan.de" className="text-primary underline">support@hilfenebenan.de</a></span>
       </div>
     </div>
   );

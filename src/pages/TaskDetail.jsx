@@ -16,34 +16,20 @@ export default function TaskDetail() {
   const { id: taskId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, isGuest } = useAuth();
   const [showReviewForm, setShowReviewForm] = useState(false);
 
   const { data: task, isLoading } = useQuery({
     queryKey: ['task', taskId],
     queryFn: async () => {
-      try {
-        return await entities.Task.get(taskId);
-      } catch (error) {
-        if (error?.status === 404) return null;
-        throw error;
-      }
+      const items = await entities.Task.filter({ id: taskId });
+      return items[0] || null;
     },
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => entities.Task.update(id, data),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['task', taskId] }),
-        queryClient.invalidateQueries({ queryKey: ['tasks'] }),
-        queryClient.invalidateQueries({ queryKey: ['myTasks'] }),
-        queryClient.invalidateQueries({ queryKey: ['myHelperTasks'] }),
-      ]);
-    },
-    onError: (error) => {
-      toast.error(error.message || 'Auftrag konnte nicht aktualisiert werden.');
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['task', taskId] }),
   });
 
   if (isLoading) return <div className="flex items-center justify-center min-h-[50vh]"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
@@ -60,30 +46,24 @@ export default function TaskDetail() {
   const paymentMethod = PAYMENT_METHODS.find(p => p.value === task.payment_method);
   const isOwner = currentUser?.email === task.created_by;
   const isAssigned = currentUser?.email === task.assigned_to;
-  const canSeeContact = isOwner || isAssigned; // address + phone only after task accepted
+  const canSeeContact = isOwner || isAssigned;
 
   const handleAcceptTask = async () => {
-    try {
-      await updateMutation.mutateAsync({
-        id: task.id,
-        data: { status: 'angenommen', assigned_to: currentUser.email, assigned_to_name: currentUser.full_name },
-      });
-      toast.success('Auftrag angenommen!');
-    } catch {}
+    if (isGuest) { navigate('/login', { state: { from: `/auftrag/${taskId}` } }); return; }
+    if (isOwner) { toast.error('Du kannst deinen eigenen Auftrag nicht annehmen.'); return; }
+    if (task.status !== 'offen') { toast.error('Dieser Auftrag ist nicht mehr offen.'); return; }
+    updateMutation.mutate({ id: task.id, data: { status: 'angenommen', assigned_to: currentUser.email, assigned_to_name: currentUser.full_name } });
+    toast.success('Auftrag angenommen!');
   };
-
-  const handleMarkComplete = async () => {
-    try {
-      await updateMutation.mutateAsync({ id: task.id, data: { status: 'erledigt' } });
-      toast.success('Auftrag als erledigt markiert!');
-    } catch {}
+  const handleMarkComplete = () => {
+    if (!isOwner) { toast.error('Nur der Auftraggeber kann den Auftrag als erledigt markieren.'); return; }
+    if (task.status !== 'in_bearbeitung') { toast.error('Der Auftrag muss zuerst in Bearbeitung sein.'); return; }
+    updateMutation.mutate({ id: task.id, data: { status: 'erledigt' } }); toast.success('Auftrag als erledigt markiert!');
   };
-
-  const handleStartWork = async () => {
-    try {
-      await updateMutation.mutateAsync({ id: task.id, data: { status: 'in_bearbeitung' } });
-      toast.success('Status aktualisiert!');
-    } catch {}
+  const handleStartWork = () => {
+    if (!isAssigned) { toast.error('Nur der zugewiesene Helfer kann die Arbeit starten.'); return; }
+    if (task.status !== 'angenommen') { toast.error('Der Auftrag muss zuerst angenommen sein.'); return; }
+    updateMutation.mutate({ id: task.id, data: { status: 'in_bearbeitung' } }); toast.success('Status aktualisiert!');
   };
 
   const formatPrice = () => {
@@ -187,15 +167,6 @@ export default function TaskDetail() {
         <Card className="mb-6 border-dashed">
           <CardContent className="p-5">
             <p className="text-sm text-muted-foreground">🔒 Genaue Adresse wird nach Annahme des Auftrags sichtbar</p>
-          </CardContent>
-        </Card>
-      )}
-
-      {canSeeContact && task.status !== 'offen' && task.creator_phone && !task.creator_hide_phone && (
-        <Card className="mb-6">
-          <CardContent className="p-5">
-            <h3 className="font-semibold mb-2">📞 Telefonnummer</h3>
-            <a href={`tel:${task.creator_phone}`} className="text-primary font-medium">{task.creator_phone}</a>
           </CardContent>
         </Card>
       )}

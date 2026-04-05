@@ -35,8 +35,15 @@ export default function ReviewForm({ task, currentUser, onClose }) {
     },
   });
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (form.rating === 0) { toast.error('Bitte gib mindestens eine Gesamtbewertung ab.'); return; }
+    if (form.rating < 1 || form.rating > 5) { toast.error('Ungültige Bewertung.'); return; }
+    const existingReviews = await entities.Review.filter({ task_id: task.id, reviewer_email: currentUser.email });
+    if (existingReviews.length > 0) {
+      toast.error('Du hast diesen Auftrag bereits bewertet.');
+      onClose();
+      return;
+    }
     createReview.mutate({
       task_id: task.id,
       reviewer_email: currentUser.email,
@@ -44,7 +51,11 @@ export default function ReviewForm({ task, currentUser, onClose }) {
       reviewed_email: isOwner ? task.assigned_to : task.created_by,
       reviewed_name: isOwner ? task.assigned_to_name : task.creator_name,
       role: isOwner ? 'auftraggeber' : 'helfer',
-      ...form,
+      rating: Math.min(5, Math.max(1, form.rating)),
+      reliability_rating: form.reliability_rating ? Math.min(5, Math.max(1, form.reliability_rating)) : 0,
+      friendliness_rating: form.friendliness_rating ? Math.min(5, Math.max(1, form.friendliness_rating)) : 0,
+      quality_rating: form.quality_rating ? Math.min(5, Math.max(1, form.quality_rating)) : 0,
+      comment: form.comment.slice(0, 1000),
     });
   };
 
@@ -66,8 +77,8 @@ export default function ReviewForm({ task, currentUser, onClose }) {
           <div>
             <Label className="text-sm mb-1.5 block">Kommentar (optional)</Label>
             <Textarea placeholder="Wie war deine Erfahrung?" value={form.comment}
-              onChange={(e) => setForm(p => ({ ...p, comment: e.target.value }))}
-              className="rounded-xl min-h-[100px]" />
+              onChange={(e) => setForm(p => ({ ...p, comment: e.target.value.slice(0, 1000) }))}
+              className="rounded-xl min-h-[100px]" maxLength={1000} />
           </div>
           <Button className="w-full h-12 rounded-xl" onClick={handleSubmit} disabled={createReview.isPending}>
             {createReview.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}

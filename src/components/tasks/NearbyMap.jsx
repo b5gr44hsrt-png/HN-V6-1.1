@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Circle, useMap, useMapEvents } from 'react-leaflet';
 import { Link } from 'react-router-dom';
 import { CATEGORIES } from '@/lib/constants';
@@ -15,7 +15,6 @@ L.Icon.Default.mergeOptions({
   shadowUrl:     'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 });
 
-// Custom colored icon factory
 function makeIcon(color = '#16a34a', urgent = false) {
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="28" height="36" viewBox="0 0 28 36">
@@ -32,7 +31,6 @@ function makeIcon(color = '#16a34a', urgent = false) {
   });
 }
 
-// User location icon
 const userIcon = L.divIcon({
   html: `<div style="width:16px;height:16px;background:#16a34a;border:3px solid white;border-radius:50%;box-shadow:0 0 0 3px rgba(22,163,74,0.3)"></div>`,
   className: '',
@@ -40,7 +38,6 @@ const userIcon = L.divIcon({
   iconAnchor: [8, 8],
 });
 
-// ── Sub-component: fly-to controller ─────────────────────────────────────────
 function MapController({ center, zoom }) {
   const map = useMap();
   useEffect(() => {
@@ -49,52 +46,42 @@ function MapController({ center, zoom }) {
   return null;
 }
 
-// ── Sub-component: track map center on drag ───────────────────────────────────
-function MapCenterTracker({ onCenterChange, radius }) {
-  const map = useMapEvents({
-    moveend: () => {
-      const c = map.getCenter();
+function MapCenterTracker({ onCenterChange }) {
+  useMapEvents({
+    moveend: (e) => {
+      const c = e.target.getCenter();
       onCenterChange({ lat: c.lat, lng: c.lng });
     },
   });
   return null;
 }
 
-// ── Nominatim geocoder (OpenStreetMap, kostenlos) ─────────────────────────────
 async function geocodeAddress(query) {
   const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=5&countrycodes=de,at,ch`;
   const res = await fetch(url, { headers: { 'Accept-Language': 'de' } });
   return res.json();
 }
 
-// ── Main component ────────────────────────────────────────────────────────────
 export default function NearbyMap({ tasks, userLat, userLng, radius = 10 }) {
   const allTasks = tasks.filter(t => t.location_lat && t.location_lng);
 
-  // Map center — starts at user location or Germany center
   const [mapCenter, setMapCenter] = useState(
     userLat && userLng ? { lat: userLat, lng: userLng } : { lat: 51.1657, lng: 10.4515 }
   );
   const [flyTo, setFlyTo]           = useState(null);
   const [flyZoom, setFlyZoom]       = useState(null);
-
-  // Search state
   const [query, setQuery]           = useState('');
   const [results, setResults]       = useState([]);
   const [searching, setSearching]   = useState(false);
   const [showResults, setShowResults] = useState(false);
   const searchRef                   = useRef(null);
+  const [searchPin, setSearchPin]   = useState(null);
 
-  // Selected search pin
-  const [searchPin, setSearchPin]   = useState(null); // { lat, lng, label }
-
-  // Active center for radius calculation (searchPin or user location)
   const activeLat = searchPin?.lat ?? userLat;
   const activeLng = searchPin?.lng ?? userLng;
 
-  // Filter tasks by radius around active center
   const nearbyTasks = allTasks.filter(t => {
-    if (!activeLat || !activeLng) return true; // no filter if no center
+    if (!activeLat || !activeLng) return true;
     return haversineKm(activeLat, activeLng, t.location_lat, t.location_lng) <= radius;
   }).map(t => ({
     ...t,
@@ -103,7 +90,6 @@ export default function NearbyMap({ tasks, userLat, userLng, radius = 10 }) {
       : null,
   }));
 
-  // Search handler
   const handleSearch = async (e) => {
     e?.preventDefault();
     if (!query.trim()) return;
@@ -147,7 +133,6 @@ export default function NearbyMap({ tasks, userLat, userLng, radius = 10 }) {
     }
   };
 
-  // Close results on outside click
   useEffect(() => {
     const handler = (e) => { if (searchRef.current && !searchRef.current.contains(e.target)) setShowResults(false); };
     document.addEventListener('mousedown', handler);
@@ -157,10 +142,9 @@ export default function NearbyMap({ tasks, userLat, userLng, radius = 10 }) {
   const initialCenter = userLat && userLng ? [userLat, userLng] : [51.1657, 10.4515];
 
   return (
-    <div className="rounded-2xl overflow-hidden border border-border shadow-sm" style={{ height: 560 }}>
-      {/* ── Search bar overlay ── */}
-      <div className="absolute z-[1000] top-3 left-1/2 -translate-x-1/2 w-[min(90%,440px)]" ref={searchRef}
-           style={{ position: 'absolute' }}>
+    <div className="rounded-2xl overflow-hidden border border-border shadow-sm relative" style={{ height: 560 }}>
+      {/* Search bar overlay */}
+      <div className="absolute z-[1000] top-3 left-1/2 -translate-x-1/2 w-[min(90%,440px)]" ref={searchRef}>
         <div className="relative">
           <form onSubmit={handleSearch}>
             <div className="flex items-center bg-white rounded-xl shadow-lg border border-border overflow-hidden">
@@ -183,8 +167,6 @@ export default function NearbyMap({ tasks, userLat, userLng, radius = 10 }) {
               </button>
             </div>
           </form>
-
-          {/* Autocomplete results */}
           {showResults && results.length > 0 && (
             <div className="absolute top-full mt-1 left-0 right-0 bg-white rounded-xl shadow-xl border border-border overflow-hidden max-h-48 overflow-y-auto">
               {results.map((r, i) => (
@@ -199,22 +181,18 @@ export default function NearbyMap({ tasks, userLat, userLng, radius = 10 }) {
         </div>
       </div>
 
-      {/* ── Locate-me button ── */}
       {userLat && (
         <button onClick={flyToUser}
           className="absolute z-[1000] bottom-10 right-3 bg-white rounded-xl shadow-lg border border-border p-2.5 hover:bg-secondary transition-colors"
-          style={{ position: 'absolute' }} title="Zu meinem Standort">
+          title="Zu meinem Standort">
           <LocateFixed className="w-5 h-5 text-primary" />
         </button>
       )}
 
-      {/* ── Task count badge ── */}
-      <div className="absolute z-[1000] bottom-10 left-3 bg-white rounded-xl shadow-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground"
-           style={{ position: 'absolute' }}>
+      <div className="absolute z-[1000] bottom-10 left-3 bg-white rounded-xl shadow-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground">
         {nearbyTasks.length} Aufträge im Umkreis
       </div>
 
-      {/* ── Leaflet Map ── */}
       <MapContainer
         center={initialCenter}
         zoom={userLat && userLng ? 12 : 6}
@@ -226,14 +204,9 @@ export default function NearbyMap({ tasks, userLat, userLng, radius = 10 }) {
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-
-        {/* Fly-to controller */}
         {flyTo && <MapController center={flyTo} zoom={flyZoom} />}
+        <MapCenterTracker onCenterChange={setMapCenter} />
 
-        {/* Track center */}
-        <MapCenterTracker onCenterChange={setMapCenter} radius={radius} />
-
-        {/* User position */}
         {userLat && userLng && (
           <>
             <Marker position={[userLat, userLng]} icon={userIcon}>
@@ -247,13 +220,10 @@ export default function NearbyMap({ tasks, userLat, userLng, radius = 10 }) {
           </>
         )}
 
-        {/* Search pin */}
         {searchPin && (
           <>
             <Marker position={[searchPin.lat, searchPin.lng]} icon={makeIcon('#3b82f6')}>
-              <Popup>
-                <p className="text-sm font-semibold text-blue-600">🔍 {searchPin.label}</p>
-              </Popup>
+              <Popup><p className="text-sm font-semibold text-blue-600">🔍 {searchPin.label}</p></Popup>
             </Marker>
             <Circle
               center={[searchPin.lat, searchPin.lng]}
@@ -263,7 +233,6 @@ export default function NearbyMap({ tasks, userLat, userLng, radius = 10 }) {
           </>
         )}
 
-        {/* Task markers */}
         {nearbyTasks.map(task => {
           const category = CATEGORIES.find(c => c.value === task.category);
           return (

@@ -17,33 +17,21 @@ const FAQS = [
     items: [
       { q: 'Wie erstelle ich einen Auftrag?', a: 'Klicke auf „Auftrag erstellen", fülle Titel, Kategorie, Ort und Preis aus und klicke auf „Veröffentlichen". Dein Auftrag ist sofort sichtbar.' },
       { q: 'Wann wird meine Adresse sichtbar?', a: 'Die genaue Adresse wird erst nach Annahme des Auftrags für den Helfer sichtbar. Öffentlich sieht man nur den Stadtteil.' },
-      { q: 'Kann ich einen Auftrag stornieren?', a: 'Ja, solange der Auftrag noch „Offen" ist, kannst du ihn jederzeit löschen. Bei laufenden Aufträgen wende dich bitte per Chat an den Helfer.' },
-      { q: 'Was bedeutet „Express / Sofort"?', a: 'Aufträge mit Express-Markierung werden besonders hervorgehoben und haben dringende Priorität. Du kannst außerdem einen Boost kaufen, um noch mehr Sichtbarkeit zu erhalten.' },
+      { q: 'Was bedeutet „Express / Sofort"?', a: 'Aufträge mit Express-Markierung werden besonders hervorgehoben und haben dringende Priorität.' },
     ],
   },
   {
     category: 'Bezahlung',
     items: [
       { q: 'Wie wird bezahlt?', a: 'Du wählst beim Erstellen des Auftrags die Zahlungsart: Bar, PayPal, Überweisung oder nach Vereinbarung. Die Abwicklung erfolgt direkt zwischen Auftraggeber und Helfer.' },
-      { q: 'Muss ich als Helfer meine Einnahmen versteuern?', a: 'Gelegentliche Nachbarschaftshilfe bis ca. 600 € pro Jahr ist in der Regel steuerlich unproblematisch. Bei regelmäßiger Tätigkeit können Einkommensteuer- und Sozialversicherungspflicht entstehen. Im Zweifel einen Steuerberater konsultieren.' },
-      { q: 'Fallen Plattformgebühren an?', a: 'Derzeit fallen keine Transaktionsgebühren an. In Zukunft ist eine Plattformgebühr von 5 % bei erfolgreich abgeschlossenen Aufträgen geplant.' },
+      { q: 'Muss ich als Helfer meine Einnahmen versteuern?', a: 'Gelegentliche Nachbarschaftshilfe bis ca. 600 € pro Jahr ist in der Regel steuerlich unproblematisch. Bei regelmäßiger Tätigkeit können Einkommensteuer- und Sozialversicherungspflicht entstehen.' },
     ],
   },
   {
     category: 'Datenschutz & Sicherheit',
     items: [
-      { q: 'Wer sieht meine Telefonnummer?', a: 'Deine Telefonnummer ist nur für den jeweiligen Auftragspartner sichtbar – und erst nach Annahme des Auftrags. Öffentlich wird sie nie angezeigt.' },
-      { q: 'Wie werden meine Daten gespeichert?', a: 'In der aktuellen Demo-Version werden Daten lokal in deinem Browser (localStorage) gespeichert. In der Produktionsversion werden sie verschlüsselt auf sicheren Servern gespeichert.' },
-      { q: 'Kann ich mein Konto löschen?', a: 'Ja. Du kannst jederzeit alle deine Daten löschen. Wende dich dazu an uns per E-Mail oder nutze die Funktion in den Kontoeinstellungen (in der Produktionsversion verfügbar).' },
-      { q: 'Ist die Plattform DSGVO-konform?', a: 'Wir verarbeiten deine Daten gemäß DSGVO. Details findest du in unserer Datenschutzerklärung. Du hast jederzeit das Recht auf Auskunft, Berichtigung und Löschung deiner Daten.' },
-    ],
-  },
-  {
-    category: 'Mitgliedschaft & Boost',
-    items: [
-      { q: 'Was ist der Unterschied zwischen Pro und Premium?', a: 'Pro (4,99 €/Monat) richtet sich an aktive Helfer: unlimitierte Kontaktanfragen, Pro-Badge, Prioritätsbenachrichtigungen. Premium (9,99 €/Monat) umfasst zusätzlich: keine Werbung, Statistiken, monatlicher Boost-Credit, Premium-Badge und Early Access.' },
-      { q: 'Was bewirkt ein Auftrag-Boost?', a: 'Ein geboosteter Auftrag erscheint 7 Tage lang ganz oben in der Liste mit einem farbigen Banner. Helfer in deiner Nähe werden per Push-Benachrichtigung informiert. Preis: 1,99 € einmalig.' },
-      { q: 'Kann ich ein Abo jederzeit kündigen?', a: 'Ja. Abonnements sind monatlich kündbar. Die Kündigung muss mind. 24 Stunden vor dem nächsten Abrechnungsdatum erfolgen.' },
+      { q: 'Wer sieht meine Telefonnummer?', a: 'Deine Telefonnummer ist nur für den jeweiligen Auftragspartner sichtbar – und erst nach Annahme des Auftrags.' },
+      { q: 'Wie werden meine Daten gespeichert?', a: 'In der aktuellen Demo-Version werden Daten lokal in deinem Browser (localStorage) gespeichert.' },
     ],
   },
 ];
@@ -86,9 +74,8 @@ export default function FAQ() {
         <MessageCircle className="w-8 h-8 text-primary mx-auto mb-2" />
         <h3 className="font-semibold text-foreground mb-1">Deine Frage nicht dabei?</h3>
         <p className="text-sm text-muted-foreground mb-3">Schreib uns – wir helfen dir gerne weiter.</p>
-        <Button variant="outline" className="rounded-xl"
-          onClick={() => toast && window.location.assign('mailto:support@hilfenebenan.de')}>
-          support@hilfenebenan.de
+        <Button variant="outline" className="rounded-xl" onClick={() => navigate('/kontakt')}>
+          Kontakt aufnehmen
         </Button>
       </div>
     </div>

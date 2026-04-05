@@ -1,26 +1,24 @@
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, CardContent } from '@/components/ui/index';
-import { Zap, Star, Crown, CheckCircle, ArrowLeft } from 'lucide-react';
+import { Zap, Star, Crown, CheckCircle, ArrowLeft, Info } from 'lucide-react';
 import { pricing } from '@/api/localStore';
 import { useAuth } from '@/lib/AuthContext';
 import { toast } from 'sonner';
 
 export default function Pricing() {
   const navigate = useNavigate();
-  const { user, updateUser } = useAuth();
+  const { user } = useAuth();
 
   const handleBoostBuy = async () => {
     toast.success('Demo: Boost aktiviert! In der Produktion würde hier eine Stripe/PayPal-Zahlung stattfinden.');
   };
 
   const handleProBuy = async () => {
-    await updateUser({ is_pro: true, is_premium: false });
-    toast.success('🎉 Pro-Mitgliedschaft aktiviert! (Demo)');
+    toast.info('Demo: In der Produktionsversion würde hier eine Zahlung via Stripe/PayPal stattfinden.');
   };
 
   const handlePremiumBuy = async () => {
-    await updateUser({ is_pro: true, is_premium: true });
-    toast.success('👑 Premium-Mitgliedschaft aktiviert! (Demo)');
+    toast.info('Demo: In der Produktionsversion würde hier eine Zahlung via Stripe/PayPal stattfinden.');
   };
 
   const isCurrentPro = user?.is_pro && !user?.is_premium;
@@ -56,12 +54,23 @@ export default function Pricing() {
         <ArrowLeft className="w-4 h-4 mr-2" /> Zurück
       </Button>
 
+      <div className="mb-6 p-4 border border-blue-200 bg-blue-50 rounded-2xl flex items-start gap-3">
+        <Info className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" aria-hidden="true" />
+        <div className="text-sm">
+          <p className="font-semibold text-blue-800 mb-1">Demo-Modus – keine echten Zahlungen</p>
+          <p className="text-blue-700">
+            Dies ist eine Vorschau der Preispläne. Zahlungen sind noch nicht aktiv.
+            Für die Produktionsversion wird benötigt: Stripe-Konto, Backend-Webhook-Endpunkt,
+            Stripe.js-Integration und PSD2/SCA-Konformität (3-D Secure).
+          </p>
+        </div>
+      </div>
+
       <div className="text-center mb-10">
         <h1 className="text-3xl font-extrabold text-foreground mb-3">Mehr erreichen mit HilfeNebenan</h1>
         <p className="text-muted-foreground text-lg">Einfache, faire Preise. Keine versteckten Kosten.</p>
       </div>
 
-      {/* Boost */}
       <Card className="border-2 border-accent/30 mb-6">
         <CardContent className="p-6 md:flex md:items-center md:gap-8">
           <div className="md:w-2/3">
@@ -88,14 +97,11 @@ export default function Pricing() {
             <Button className="w-full rounded-xl h-11 bg-accent hover:bg-accent/90 text-accent-foreground" onClick={handleBoostBuy}>
               Auftrag boosten
             </Button>
-            <p className="text-xs text-muted-foreground mt-2">Perfekt wenn du schnell Hilfe brauchst</p>
           </div>
         </CardContent>
       </Card>
 
-      {/* Pro & Premium */}
       <div className="grid md:grid-cols-2 gap-6">
-        {/* Pro */}
         <Card className={`border-2 relative ${isCurrentPro ? 'border-primary' : 'border-primary/30'}`}>
           <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground text-xs font-bold px-3 py-1 rounded-full">
             FÜR HELFER
@@ -124,7 +130,6 @@ export default function Pricing() {
           </CardContent>
         </Card>
 
-        {/* Premium */}
         <Card className={`border-2 relative ${isCurrentPremium ? 'border-amber-500' : 'border-amber-300'}`}>
           <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-500 text-white text-xs font-bold px-3 py-1 rounded-full">
             👑 PREMIUM
@@ -154,19 +159,17 @@ export default function Pricing() {
         </Card>
       </div>
 
-      {/* Free info */}
       <div className="mt-8 p-4 bg-secondary rounded-2xl text-sm text-muted-foreground text-center">
         <p className="font-semibold text-foreground mb-1">Kostenlos bleibt kostenlos</p>
-        <p>Aufträge erstellen, annehmen und bewerten ist dauerhaft gratis. Pro- und Premium-Features sind optional und helfen uns, die Plattform zu betreiben.</p>
+        <p>Aufträge erstellen, annehmen und bewerten ist dauerhaft gratis.</p>
       </div>
 
-      {/* Steuerlicher Hinweis */}
       <div className="mt-4 p-4 border border-amber-200 bg-amber-50 rounded-2xl text-sm">
         <p className="font-semibold text-amber-800 mb-1">⚠️ Steuerlicher Hinweis für Helfer</p>
         <p className="text-amber-700">
           Gelegentliche Nachbarschaftshilfe bis ca. 600 € pro Jahr ist in der Regel steuerlich unproblematisch.
           Bei regelmäßiger oder gewerblicher Tätigkeit können Einkommensteuer- und Sozialversicherungspflichten entstehen.
-          Im Zweifel einen Steuerberater konsultieren. HilfeNebenan übernimmt keine steuerliche Beratung.
+          Im Zweifel einen Steuerberater konsultieren.
         </p>
       </div>
     </div>

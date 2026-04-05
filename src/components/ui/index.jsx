@@ -183,13 +183,10 @@ export function Select({ value, onValueChange, children }) {
 }
 const SelectContext = React.createContext({});
 export function SelectTrigger({ className, children, ...props }) {
-  const { value, onValueChange } = React.useContext(SelectContext);
-  const [open, setOpen] = React.useState(false);
   return (
     <div className="relative">
       <button
         type="button"
-        onClick={() => setOpen(o => !o)}
         className={cn(
           "flex h-9 w-full items-center justify-between whitespace-nowrap rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm",
           className

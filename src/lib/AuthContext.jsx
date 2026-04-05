@@ -3,24 +3,41 @@ import { auth } from '@/api/localStore';
 
 const AuthContext = createContext();
 
+// Auto-creates a guest user if no session exists — no login required
 export const AuthProvider = ({ children }) => {
-  const [user, setUser]           = useState(null);
+  const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const refresh = () =>
+  useEffect(() => {
     auth.me()
       .then(u => { setUser(u); setIsLoading(false); })
-      .catch(() => { setUser(null); setIsLoading(false); });
+      .catch(async () => {
+        // No active session — auto-create a guest user
+        const guestEmail = `gast_${Math.random().toString(36).slice(2, 9)}@demo.hn`;
+        try {
+          const u = await auth.register({
+            email: guestEmail,
+            password: 'Gast1234!',
+            full_name: 'Gast Nutzer',
+          });
+          setUser(u);
+        } catch {
+          // If register fails for any reason, app still works with user=null
+        }
+        setIsLoading(false);
+      });
+  }, []);
 
-  useEffect(() => { refresh(); }, []);
+  const login      = async (creds) => { const u = await auth.login(creds);    setUser(u); return u; };
+  const register   = async (data)  => { const u = await auth.register(data);  setUser(u); return u; };
+  const logout     = ()            => { auth.logout(); };
+  const updateUser = async (data)  => { const u = await auth.updateMe(data);  setUser(u); return u; };
+  const refresh    = ()            => auth.me().then(u => setUser(u)).catch(() => {});
 
-  const login    = async (creds) => { const u = await auth.login(creds);    setUser(u); return u; };
-  const register = async (data)  => { const u = await auth.register(data);  setUser(u); return u; };
-  const logout   = async ()      => { setUser(null); await auth.logout(); };
-  const updateUser = async (data) => { const u = await auth.updateMe(data); setUser(u); return u; };
+  const isGuest = !!user && user.email.endsWith('@demo.hn');
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout, updateUser, refresh }}>
+    <AuthContext.Provider value={{ user, isLoading, isGuest, login, register, logout, updateUser, refresh }}>
       {children}
     </AuthContext.Provider>
   );
