@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { Button, Input, Label, Card, CardContent } from '@/components/ui/index';
-import { Loader2, Mail, Lock, User, Eye, EyeOff, CheckCircle, XCircle, Info, LogIn } from 'lucide-react';
+import { Loader2, Mail, Lock, User, Eye, EyeOff, CheckCircle, XCircle, Info, LogIn, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 import { requestLocation } from '@/api/localStore';
 
@@ -34,17 +34,120 @@ function PasswordStrength({ password }) {
   );
 }
 
+// ── E-Mail bestätigen Hinweis ─────────────────────────────────────────────────
+function VerifyEmailHint({ email, onBack }) {
+  return (
+    <div className="text-center">
+      <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
+        <Mail className="w-8 h-8 text-primary" />
+      </div>
+      <h2 className="text-xl font-bold mb-2">Bitte bestätige deine E-Mail</h2>
+      <p className="text-muted-foreground text-sm mb-1">
+        Wir haben eine Bestätigungs-E-Mail an
+      </p>
+      <p className="font-semibold text-foreground mb-4">{email}</p>
+      <p className="text-muted-foreground text-sm mb-6">
+        Klicke auf den Link in der E-Mail, um dein Konto zu aktivieren.
+        Schau auch im Spam-Ordner nach.
+      </p>
+      <Button variant="outline" className="rounded-xl w-full" onClick={onBack}>
+        <ArrowLeft className="w-4 h-4 mr-2" /> Zurück zur Anmeldung
+      </Button>
+    </div>
+  );
+}
+
+// ── Passwort vergessen ────────────────────────────────────────────────────────
+function ForgotPasswordForm({ onBack }) {
+  const { requestPasswordReset } = useAuth();
+  const [email, setEmail] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!email) { toast.error('Bitte gib deine E-Mail ein.'); return; }
+    setLoading(true);
+    try {
+      await requestPasswordReset(email);
+      setSent(true);
+    } catch (err) {
+      toast.error(err.message || 'Fehler beim Senden.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (sent) {
+    return (
+      <div className="text-center">
+        <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
+          <CheckCircle className="w-8 h-8 text-green-600" />
+        </div>
+        <h2 className="text-xl font-bold mb-2">E-Mail gesendet</h2>
+        <p className="text-muted-foreground text-sm mb-1">
+          Wir haben einen Reset-Link an
+        </p>
+        <p className="font-semibold text-foreground mb-4">{email}</p>
+        <p className="text-muted-foreground text-sm mb-6">
+          Klicke auf den Link in der E-Mail, um ein neues Passwort zu setzen.
+          Schau auch im Spam-Ordner nach.
+        </p>
+        <Button variant="outline" className="rounded-xl w-full" onClick={onBack}>
+          <ArrowLeft className="w-4 h-4 mr-2" /> Zurück zur Anmeldung
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="mb-6">
+        <button type="button" onClick={onBack} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4">
+          <ArrowLeft className="w-4 h-4" /> Zurück
+        </button>
+        <h2 className="text-lg font-bold">Passwort zurücksetzen</h2>
+        <p className="text-sm text-muted-foreground mt-1">
+          Gib deine E-Mail ein. Wir schicken dir einen Reset-Link.
+        </p>
+      </div>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <Label htmlFor="reset-email">E-Mail</Label>
+          <div className="relative mt-1.5">
+            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              id="reset-email"
+              type="email"
+              placeholder="max@beispiel.de"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              className="pl-10 h-12 rounded-xl"
+              autoComplete="email"
+            />
+          </div>
+        </div>
+        <Button type="submit" className="w-full h-12 rounded-xl text-base font-semibold" disabled={loading}>
+          {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Reset-Link senden'}
+        </Button>
+      </form>
+    </>
+  );
+}
+
+// ── Haupt-Komponente ──────────────────────────────────────────────────────────
 export default function LoginRegister() {
-  const [mode, setMode] = useState('login');
+  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot' | 'verify'
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
   const [showPw2, setShowPw2] = useState(false);
+  const [registeredEmail, setRegisteredEmail] = useState('');
   const [form, setForm] = useState({
     email: '', password: '', password2: '', full_name: '',
     agb: false, datenschutz: false,
   });
 
-  const { login, register, updateUser, isGuest } = useAuth();
+  const { login, register, isGuest } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from || '/';
@@ -72,16 +175,22 @@ export default function LoginRegister() {
         await login({ email: form.email, password: form.password });
         navigate(from, { replace: true });
       } else {
-        await register({ email: form.email, password: form.password, full_name: form.full_name });
-        try {
-          const loc = await requestLocation();
-          await updateUser({ location_lat: loc.lat, location_lng: loc.lng });
-          toast.success('Konto erstellt und Standort gespeichert!');
-        } catch {
-          toast.success('Konto erfolgreich erstellt!');
-          toast.info('Standort kann später im Profil aktiviert werden.');
+        const result = await register({ email: form.email, password: form.password, full_name: form.full_name });
+        if (result.needsVerification) {
+          setRegisteredEmail(form.email);
+          setMode('verify');
+        } else {
+          try {
+            const { requestLocation: getLocation } = await import('@/api/localStore');
+            const loc = await getLocation();
+            const { updateUser } = result;
+            if (updateUser) await updateUser({ location_lat: loc.lat, location_lng: loc.lng });
+            toast.success('Konto erstellt und Standort gespeichert!');
+          } catch {
+            toast.success('Konto erfolgreich erstellt!');
+          }
+          navigate(from, { replace: true });
         }
-        navigate(from, { replace: true });
       }
     } catch (err) {
       toast.error(err.message || 'Fehler beim Anmelden.');
@@ -90,19 +199,41 @@ export default function LoginRegister() {
     }
   };
 
+  // ── Spezial-Modi ohne Tab-UI ──────────────────────────────────────────────
+  if (mode === 'forgot') {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="w-full max-w-md">
+          <Logo />
+          <Card><CardContent className="p-6">
+            <ForgotPasswordForm onBack={() => setMode('login')} />
+          </CardContent></Card>
+          <FooterLinks />
+        </div>
+      </div>
+    );
+  }
+
+  if (mode === 'verify') {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="w-full max-w-md">
+          <Logo />
+          <Card><CardContent className="p-6">
+            <VerifyEmailHint email={registeredEmail} onBack={() => setMode('login')} />
+          </CardContent></Card>
+          <FooterLinks />
+        </div>
+      </div>
+    );
+  }
+
+  // ── Login / Register ──────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-primary flex items-center justify-center mx-auto mb-4 shadow-lg">
-            <span className="text-primary-foreground font-black text-3xl">H</span>
-          </div>
-          <h1 className="text-3xl font-extrabold text-foreground">HilfeNebenan</h1>
-          <p className="text-muted-foreground mt-1">Nachbarschaftshilfe, einfach gemacht.</p>
-        </div>
+        <Logo />
 
-        {/* Gast-Hinweis wenn von geschützter Seite weitergeleitet */}
         {isGuest && from !== '/' && (
           <div className="mb-4 p-3 bg-primary/10 border border-primary/20 rounded-xl flex items-start gap-2 text-sm">
             <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
@@ -114,7 +245,6 @@ export default function LoginRegister() {
 
         <Card>
           <CardContent className="p-6">
-            {/* Tab-Switcher */}
             <div className="flex rounded-xl bg-muted p-1 mb-6">
               {[
                 { key: 'login', label: 'Anmelden' },
@@ -188,7 +318,6 @@ export default function LoginRegister() {
                     )}
                   </div>
 
-                  {/* Consent-Checkboxen */}
                   <div className="space-y-3 pt-1">
                     <label className="flex items-start gap-3 cursor-pointer">
                       <input type="checkbox" checked={form.agb} onChange={e => set('agb', e.target.checked)}
@@ -214,8 +343,7 @@ export default function LoginRegister() {
 
               {mode === 'login' && (
                 <div className="text-right -mt-1">
-                  <button type="button"
-                    onClick={() => toast.info('Passwort-Reset: In der Produktionsversion wird hier ein Reset-Link per E-Mail verschickt. Bitte kontaktiere den Support: support@hilfenebenan.de')}
+                  <button type="button" onClick={() => setMode('forgot')}
                     className="text-xs text-primary hover:underline">
                     Passwort vergessen?
                   </button>
@@ -225,32 +353,46 @@ export default function LoginRegister() {
               <Button type="submit" className="w-full h-12 rounded-xl text-base font-semibold gap-2" disabled={loading}>
                 {loading
                   ? <Loader2 className="w-5 h-5 animate-spin" />
-                  : (
-                    <>
-                      <LogIn className="w-5 h-5" />
-                      {mode === 'login' ? 'Anmelden' : 'Konto erstellen'}
-                    </>
-                  )
+                  : (<><LogIn className="w-5 h-5" />{mode === 'login' ? 'Anmelden' : 'Konto erstellen'}</>)
                 }
               </Button>
             </form>
           </CardContent>
         </Card>
 
-        <p className="text-center text-xs text-muted-foreground mt-6">
-          Mit der Nutzung stimmst du unseren{' '}
-          <Link to="/agb" className="text-primary underline">Nutzungsbedingungen</Link>{' '}
-          und der{' '}
-          <Link to="/datenschutz" className="text-primary underline">Datenschutzerklärung</Link>{' '}
-          zu.
-        </p>
-
-        <div className="text-center mt-4">
-          <Link to="/" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
-            Zurück zur Startseite
-          </Link>
-        </div>
+        <FooterLinks />
       </div>
     </div>
+  );
+}
+
+function Logo() {
+  return (
+    <div className="text-center mb-8">
+      <div className="w-16 h-16 rounded-2xl bg-primary flex items-center justify-center mx-auto mb-4 shadow-lg">
+        <span className="text-primary-foreground font-black text-3xl">H</span>
+      </div>
+      <h1 className="text-3xl font-extrabold text-foreground">HilfeNebenan</h1>
+      <p className="text-muted-foreground mt-1">Nachbarschaftshilfe, einfach gemacht.</p>
+    </div>
+  );
+}
+
+function FooterLinks() {
+  return (
+    <>
+      <p className="text-center text-xs text-muted-foreground mt-6">
+        Mit der Nutzung stimmst du unseren{' '}
+        <Link to="/agb" className="text-primary underline">Nutzungsbedingungen</Link>{' '}
+        und der{' '}
+        <Link to="/datenschutz" className="text-primary underline">Datenschutzerklärung</Link>{' '}
+        zu.
+      </p>
+      <div className="text-center mt-4">
+        <Link to="/" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+          Zurück zur Startseite
+        </Link>
+      </div>
+    </>
   );
 }

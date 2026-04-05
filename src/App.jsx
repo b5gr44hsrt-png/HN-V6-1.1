@@ -23,6 +23,7 @@ import FAQ from '@/pages/FAQ';
 import Kontakt from '@/pages/Kontakt';
 import Einstellungen from '@/pages/Einstellungen';
 import LoginRegister from '@/pages/LoginRegister';
+import ResetPassword from '@/pages/ResetPassword';
 
 function App() {
   return (
@@ -34,6 +35,7 @@ function App() {
               <Routes>
                 {/* Auth */}
                 <Route path="/login" element={<LoginRegister />} />
+                <Route path="/passwort-reset" element={<ResetPassword />} />
                 {/* Legal & public pages (no layout) */}
                 <Route path="/impressum" element={<Impressum />} />
                 <Route path="/datenschutz" element={<Datenschutz />} />

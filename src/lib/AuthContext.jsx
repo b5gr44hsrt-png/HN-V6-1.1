@@ -62,6 +62,7 @@ export const AuthProvider = ({ children }) => {
       options: { data: { full_name } },
     });
     if (error) throw { message: error.message };
+    const needsVerification = !data.session;
     if (data.user) {
       await supabase.from('profiles').upsert({
         id: data.user.id,
@@ -76,11 +77,20 @@ export const AuthProvider = ({ children }) => {
         is_premium: false,
         boost_credits: 0,
       });
-      const u = await fetchUser(data.user);
-      setUser(u);
-      return u;
+      if (!needsVerification) {
+        const u = await fetchUser(data.user);
+        setUser(u);
+        return { user: u, needsVerification: false };
+      }
     }
-    return null;
+    return { user: null, needsVerification: true };
+  };
+
+  const requestPasswordReset = async (email) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/passwort-reset`,
+    });
+    if (error) throw { message: error.message };
   };
 
   const logout = async () => {
@@ -109,7 +119,7 @@ export const AuthProvider = ({ children }) => {
   const isGuest = !isLoading && !user;
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isGuest, login, register, logout, updateUser, refresh }}>
+    <AuthContext.Provider value={{ user, isLoading, isGuest, login, register, logout, updateUser, refresh, requestPasswordReset }}>
       {children}
     </AuthContext.Provider>
   );
