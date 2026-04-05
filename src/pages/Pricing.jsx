@@ -1,24 +1,51 @@
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Card, CardContent } from '@/components/ui/index';
-import { Zap, Star, Crown, CheckCircle, ArrowLeft, Info } from 'lucide-react';
+import { Zap, Star, Crown, CheckCircle, ArrowLeft, Loader2 } from 'lucide-react';
 import { pricing } from '@/api/localStore';
 import { useAuth } from '@/lib/AuthContext';
 import { toast } from 'sonner';
 
+async function startCheckout({ plan, userId, email }) {
+  const res = await fetch('/api/stripe/checkout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ plan, userId, email }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? 'Checkout fehlgeschlagen');
+  return data.url;
+}
+
 export default function Pricing() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
+  const [loading, setLoading] = useState(null); // 'pro' | 'premium' | 'boost' | null
 
-  const handleBoostBuy = async () => {
-    toast.success('Demo: Boost aktiviert! In der Produktion würde hier eine Stripe/PayPal-Zahlung stattfinden.');
-  };
+  useEffect(() => {
+    const result = searchParams.get('checkout');
+    if (result === 'success') {
+      toast.success('Zahlung erfolgreich! Dein Plan wird in Kürze aktiviert.');
+    } else if (result === 'canceled') {
+      toast.info('Zahlung abgebrochen.');
+    }
+  }, [searchParams]);
 
-  const handleProBuy = async () => {
-    toast.info('Demo: In der Produktionsversion würde hier eine Zahlung via Stripe/PayPal stattfinden.');
-  };
-
-  const handlePremiumBuy = async () => {
-    toast.info('Demo: In der Produktionsversion würde hier eine Zahlung via Stripe/PayPal stattfinden.');
+  const handleBuy = async (plan) => {
+    if (!user) {
+      toast.error('Bitte zuerst einloggen.');
+      navigate('/login');
+      return;
+    }
+    setLoading(plan);
+    try {
+      const url = await startCheckout({ plan, userId: user.id, email: user.email });
+      window.location.href = url;
+    } catch (err) {
+      toast.error(err.message);
+      setLoading(null);
+    }
   };
 
   const isCurrentPro = user?.is_pro && !user?.is_premium;
@@ -54,18 +81,6 @@ export default function Pricing() {
         <ArrowLeft className="w-4 h-4 mr-2" /> Zurück
       </Button>
 
-      <div className="mb-6 p-4 border border-blue-200 bg-blue-50 rounded-2xl flex items-start gap-3">
-        <Info className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" aria-hidden="true" />
-        <div className="text-sm">
-          <p className="font-semibold text-blue-800 mb-1">Demo-Modus – keine echten Zahlungen</p>
-          <p className="text-blue-700">
-            Dies ist eine Vorschau der Preispläne. Zahlungen sind noch nicht aktiv.
-            Für die Produktionsversion wird benötigt: Stripe-Konto, Backend-Webhook-Endpunkt,
-            Stripe.js-Integration und PSD2/SCA-Konformität (3-D Secure).
-          </p>
-        </div>
-      </div>
-
       <div className="text-center mb-10">
         <h1 className="text-3xl font-extrabold text-foreground mb-3">Mehr erreichen mit HilfeNebenan</h1>
         <p className="text-muted-foreground text-lg">Einfache, faire Preise. Keine versteckten Kosten.</p>
@@ -94,8 +109,12 @@ export default function Pricing() {
           <div className="md:w-1/3 text-center mt-4 md:mt-0">
             <p className="text-4xl font-extrabold text-foreground mb-1">{pricing.BOOST_PRICE_EUR} €</p>
             <p className="text-xs text-muted-foreground mb-4">pro Boost</p>
-            <Button className="w-full rounded-xl h-11 bg-accent hover:bg-accent/90 text-accent-foreground" onClick={handleBoostBuy}>
-              Auftrag boosten
+            <Button
+              className="w-full rounded-xl h-11 bg-accent hover:bg-accent/90 text-accent-foreground"
+              onClick={() => handleBuy('boost')}
+              disabled={loading === 'boost'}
+            >
+              {loading === 'boost' ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Auftrag boosten'}
             </Button>
           </div>
         </CardContent>
@@ -125,7 +144,13 @@ export default function Pricing() {
             ) : isCurrentPremium ? (
               <Button variant="outline" className="w-full rounded-xl h-11" disabled>Im Premium enthalten</Button>
             ) : (
-              <Button className="w-full rounded-xl h-11" onClick={handleProBuy}>Pro werden</Button>
+              <Button
+                className="w-full rounded-xl h-11"
+                onClick={() => handleBuy('pro')}
+                disabled={loading === 'pro'}
+              >
+                {loading === 'pro' ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Pro werden'}
+              </Button>
             )}
           </CardContent>
         </Card>
@@ -151,8 +176,12 @@ export default function Pricing() {
             {isCurrentPremium ? (
               <Button variant="outline" className="w-full rounded-xl h-11 border-amber-300" disabled>👑 Aktuelles Abo</Button>
             ) : (
-              <Button className="w-full rounded-xl h-11 bg-amber-500 hover:bg-amber-600 text-white" onClick={handlePremiumBuy}>
-                Premium werden
+              <Button
+                className="w-full rounded-xl h-11 bg-amber-500 hover:bg-amber-600 text-white"
+                onClick={() => handleBuy('premium')}
+                disabled={loading === 'premium'}
+              >
+                {loading === 'premium' ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Premium werden'}
               </Button>
             )}
           </CardContent>
