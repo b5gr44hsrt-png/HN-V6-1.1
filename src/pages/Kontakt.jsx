@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, CardContent, Input, Label, Textarea } from '@/components/ui/index';
-import { ArrowLeft, Mail, Send, CheckCircle, HelpCircle, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Mail, Send, CheckCircle, HelpCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const TOPICS = [
@@ -16,16 +16,29 @@ const TOPICS = [
 export default function Kontakt() {
   const navigate = useNavigate();
   const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', topic: 'allgemein', message: '' });
   const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.name || !form.email || !form.message) {
       toast.error('Bitte fülle alle Pflichtfelder aus.'); return;
     }
-    toast.success('Nachricht gesendet! (Demo)');
-    setSent(true);
+    setLoading(true);
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      });
+      if (!res.ok) throw new Error();
+      setSent(true);
+    } catch {
+      toast.error('Fehler beim Senden. Bitte schreib uns direkt an support@hilfenebenan.de');
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (sent) return (
@@ -86,8 +99,8 @@ export default function Kontakt() {
                 placeholder="Beschreibe dein Anliegen..."
                 value={form.message} onChange={e => set('message', e.target.value)} />
             </div>
-            <Button type="submit" className="w-full h-12 rounded-xl gap-2">
-              <Send className="w-4 h-4" /> Nachricht senden
+            <Button type="submit" className="w-full h-12 rounded-xl gap-2" disabled={loading}>
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Send className="w-4 h-4" /> Nachricht senden</>}
             </Button>
           </form>
         </CardContent>

@@ -25,6 +25,9 @@ async function fetchUser(supabaseUser) {
     is_pro: profile?.is_pro ?? false,
     is_premium: profile?.is_premium ?? false,
     boost_credits: profile?.boost_credits ?? 0,
+    show_bio: profile?.show_bio ?? true,
+    show_skills: profile?.show_skills ?? true,
+    show_phone: profile?.show_phone ?? false,
   };
 }
 
@@ -87,10 +90,15 @@ export const AuthProvider = ({ children }) => {
   };
 
   const requestPasswordReset = async (email) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/passwort-reset`,
+    const res = await fetch('/api/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
     });
-    if (error) throw { message: error.message };
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw { message: data.error || 'Fehler beim Senden der E-Mail.' };
+    }
   };
 
   const logout = async () => {

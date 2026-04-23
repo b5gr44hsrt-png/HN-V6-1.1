@@ -17,25 +17,24 @@ export default function Impressum() {
         <section>
           <h2 className="text-base font-semibold text-foreground mb-2">Anbieter</h2>
           <p>
-            [Vorname Nachname] / [Firmenname, Rechtsform]<br />
-            [Straße und Hausnummer]<br />
-            [PLZ und Ort]<br />
+            [Vincent Tschinkel] / [VTS, e. K.]<br />
+            [Schulstrasse 11]<br />
+            [38173 Erkerode]<br />
             Deutschland
           </p>
         </section>
 
         <section>
           <h2 className="text-base font-semibold text-foreground mb-2">Vertreten durch</h2>
-          <p>[Geschäftsführer / Inhaber: Vorname Nachname]</p>
+          <p>[Vincent Tschinkel / Inhaber: Vincent Tschinkel]</p>
         </section>
 
         <section>
           <h2 className="text-base font-semibold text-foreground mb-2">Kontakt</h2>
           <p>
-            Telefon: [+49 … – optional]<br />
-            E-Mail:{' '}
-            <a href="mailto:kontakt@hilfenebenan.de" className="text-primary underline">
-              [kontakt@hilfenebenan.de]
+            E-Mail:{'support@hilfenebenan.de'}
+            <a href="mailto:support@hilfenebenan.de" className="text-primary underline">
+              [support@hilfenebenan.de]
             </a>
           </p>
         </section>

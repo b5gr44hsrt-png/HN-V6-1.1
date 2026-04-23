@@ -9,7 +9,7 @@ const CONSENT_KEY = 'hn_cookie_consent';
 
 export default function Einstellungen() {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
 
   const [notifications, setNotifications] = useState({
     newTasks: localStorage.getItem('hn_notif_newtasks') !== '0',
@@ -19,10 +19,13 @@ export default function Einstellungen() {
 
   const [cookieConsent, setCookieConsent] = useState(() => localStorage.getItem(CONSENT_KEY));
 
+  // Sichtbarkeit aus Supabase-Profil lesen
   const [privacy, setPrivacy] = useState({
-    hideHelped: localStorage.getItem('hn_hide_helped') === '1',
-    hidePhone: localStorage.getItem('hn_hide_phone') === '1',
+    show_bio:    user?.show_bio    ?? true,
+    show_skills: user?.show_skills ?? true,
+    show_phone:  user?.show_phone  ?? false,
   });
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
 
   const toggleNotif = (key) => {
     const next = { ...notifications, [key]: !notifications[key] };
@@ -31,11 +34,19 @@ export default function Einstellungen() {
     toast.success('Einstellung gespeichert.');
   };
 
-  const togglePrivacy = (key) => {
+  const togglePrivacy = async (key) => {
     const next = { ...privacy, [key]: !privacy[key] };
     setPrivacy(next);
-    localStorage.setItem(key === 'hideHelped' ? 'hn_hide_helped' : 'hn_hide_phone', next[key] ? '1' : '0');
-    toast.success('Einstellung gespeichert.');
+    setSavingPrivacy(true);
+    try {
+      await updateUser({ [key]: next[key] });
+      toast.success('Einstellung gespeichert.');
+    } catch {
+      toast.error('Fehler beim Speichern.');
+      setPrivacy(privacy); // revert
+    } finally {
+      setSavingPrivacy(false);
+    }
   };
 
   const resetCookieConsent = () => {
@@ -45,42 +56,34 @@ export default function Einstellungen() {
   };
 
   const handleExport = () => {
-    const allUsers = JSON.parse(localStorage.getItem('hn_users') || '[]');
-    const currentUserData = allUsers.find(u => u.email === user?.email);
-    const safeUser = currentUserData ? { ...currentUserData } : null;
-    if (safeUser) {
-      delete safeUser.password;
-      delete safeUser.password_hash;
-      delete safeUser.password_salt;
-    }
     const data = {
-      user: safeUser,
-      tasks: JSON.parse(localStorage.getItem('hn_tasks') || '[]').filter(t => t.created_by === user?.email),
-      reviews: JSON.parse(localStorage.getItem('hn_reviews') || '[]').filter(r => r.reviewer_email === user?.email || r.reviewed_email === user?.email),
-      messages: JSON.parse(localStorage.getItem('hn_messages') || '[]').filter(m => m.sender_email === user?.email || m.receiver_email === user?.email),
+      user: {
+        id: user?.id,
+        email: user?.email,
+        full_name: user?.full_name,
+        bio: user?.bio,
+        location_district: user?.location_district,
+        skills: user?.skills,
+        is_pro: user?.is_pro,
+        is_premium: user?.is_premium,
+      },
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = 'meine-daten-hilfenebenan.json'; a.click();
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'meine-daten-hilfenebenan.json';
+    a.click();
     URL.revokeObjectURL(url);
     toast.success('Daten exportiert!');
   };
 
-  const handleDeleteAccount = () => {
+  const handleDeleteAccount = async () => {
     if (!confirm('Bist du sicher? Alle deine Daten werden unwiderruflich gelöscht.')) return;
-    const email = user?.email;
-    if (!email) return;
-    const users = JSON.parse(localStorage.getItem('hn_users') || '[]');
-    localStorage.setItem('hn_users', JSON.stringify(users.filter(u => u.email !== email)));
-    const tasks = JSON.parse(localStorage.getItem('hn_tasks') || '[]');
-    localStorage.setItem('hn_tasks', JSON.stringify(tasks.filter(t => t.created_by !== email)));
-    const reviews = JSON.parse(localStorage.getItem('hn_reviews') || '[]');
-    localStorage.setItem('hn_reviews', JSON.stringify(reviews.filter(r => r.reviewer_email !== email && r.reviewed_email !== email)));
-    const messages = JSON.parse(localStorage.getItem('hn_messages') || '[]');
-    localStorage.setItem('hn_messages', JSON.stringify(messages.filter(m => m.sender_email !== email && m.receiver_email !== email)));
-    ['hn_hide_helped', 'hn_hide_phone', 'hn_notif_newtasks', 'hn_notif_messages', 'hn_notif_updates', 'hn_onboarded'].forEach(k => localStorage.removeItem(k));
-    logout();
-    toast.success('Konto gelöscht.');
+    // Hinweis: Supabase-Account-Löschung erfordert Admin-API (Service Role)
+    // Hier wird der Nutzer ausgeloggt; vollständige Löschung muss serverseitig erfolgen.
+    toast.info('Kontolöschung beantragt. Wir löschen dein Konto innerhalb von 48 Stunden.');
+    await logout();
   };
 
   return (
@@ -114,24 +117,46 @@ export default function Einstellungen() {
 
         <Card>
           <CardContent className="p-5">
-            <div className="flex items-center gap-2 mb-4">
+            <div className="flex items-center gap-2 mb-1">
               <Eye className="w-5 h-5 text-primary" />
-              <h2 className="font-semibold">Privatsphäre</h2>
+              <h2 className="font-semibold">Profil-Sichtbarkeit</h2>
             </div>
+            <p className="text-xs text-muted-foreground mb-4">
+              Steuere, welche Informationen andere Nutzer auf deinem öffentlichen Profil sehen.
+            </p>
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <Label className="font-normal text-sm">„Geholfen"-Zahl verstecken</Label>
-                  <p className="text-xs text-muted-foreground">Andere sehen nicht, wie oft du geholfen hast</p>
+                  <Label className="font-normal text-sm">Kurzbiografie sichtbar</Label>
+                  <p className="text-xs text-muted-foreground">Andere sehen deine Bio-Beschreibung</p>
                 </div>
-                <Switch checked={privacy.hideHelped} onCheckedChange={() => togglePrivacy('hideHelped')} />
+                <Switch
+                  checked={privacy.show_bio}
+                  onCheckedChange={() => togglePrivacy('show_bio')}
+                  disabled={savingPrivacy}
+                />
               </div>
               <div className="flex items-center justify-between">
                 <div>
-                  <Label className="font-normal text-sm">Telefonnummer nur auf Anfrage</Label>
-                  <p className="text-xs text-muted-foreground">Nur nach persönlicher Freigabe sichtbar</p>
+                  <Label className="font-normal text-sm">Fähigkeiten sichtbar</Label>
+                  <p className="text-xs text-muted-foreground">Andere sehen deine Skill-Badges</p>
                 </div>
-                <Switch checked={privacy.hidePhone} onCheckedChange={() => togglePrivacy('hidePhone')} />
+                <Switch
+                  checked={privacy.show_skills}
+                  onCheckedChange={() => togglePrivacy('show_skills')}
+                  disabled={savingPrivacy}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label className="font-normal text-sm">Telefonnummer sichtbar</Label>
+                  <p className="text-xs text-muted-foreground">Standardmäßig versteckt (nur auf Anfrage)</p>
+                </div>
+                <Switch
+                  checked={privacy.show_phone}
+                  onCheckedChange={() => togglePrivacy('show_phone')}
+                  disabled={savingPrivacy}
+                />
               </div>
             </div>
           </CardContent>

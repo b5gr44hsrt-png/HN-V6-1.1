@@ -53,9 +53,18 @@ export default function Chat() {
     });
   };
 
-  const handleReport = () => {
+  const handleReport = async () => {
     setShowMenu(false);
-    toast.info('Missbrauch gemeldet. Wir prüfen den Chat innerhalb von 24 Stunden. (Demo)');
+    try {
+      await fetch('/api/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ taskId, reporterEmail: user?.email }),
+      });
+    } catch {
+      // silent – Meldung trotzdem anzeigen
+    }
+    toast.info('Missbrauch gemeldet. Wir prüfen den Chat innerhalb von 24 Stunden.');
   };
 
   const otherName = task

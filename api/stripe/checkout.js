@@ -46,8 +46,8 @@ export default async function handler(req, res) {
     customer_email: email,
     mode: config.mode,
     metadata: { user_id: userId, plan },
-    success_url: `${origin}/pricing?checkout=success&plan=${plan}`,
-    cancel_url: `${origin}/pricing?checkout=canceled`,
+    success_url: `${origin}/preise?checkout=success&plan=${plan}`,
+    cancel_url: `${origin}/preise?checkout=canceled`,
   };
 
   if (config.mode === 'subscription') {

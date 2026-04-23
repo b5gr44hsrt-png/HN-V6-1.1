@@ -4,10 +4,10 @@ import { entities } from '@/api/localStore';
 import { useAuth } from '@/lib/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Badge, Card, CardContent, Avatar, AvatarFallback } from '@/components/ui/index';
-import { ArrowLeft, MapPin, Clock, Zap, MessageCircle, CheckCircle, Loader2 } from 'lucide-react';
+import { ArrowLeft, MapPin, Clock, Zap, MessageCircle, Loader2, Heart, HeartOff } from 'lucide-react';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
-import { CATEGORIES, STATUS_CONFIG, PRICE_TYPES, PAYMENT_METHODS } from '@/lib/constants';
+import { CATEGORIES, STATUS_CONFIG, PRICE_TYPES } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import ReviewForm from '@/components/reviews/ReviewForm';
@@ -27,12 +27,63 @@ export default function TaskDetail() {
     },
   });
 
+  // Eigene Bewerbung laden
+  const { data: myApplication } = useQuery({
+    queryKey: ['myApplication', taskId, currentUser?.email],
+    queryFn: async () => {
+      const items = await entities.TaskApplication.filter({
+        task_id: taskId,
+        applicant_email: currentUser.email,
+      });
+      return items[0] || null;
+    },
+    enabled: !!currentUser && !isGuest,
+  });
+
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => entities.Task.update(id, data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['task', taskId] }),
   });
 
-  if (isLoading) return <div className="flex items-center justify-center min-h-[50vh]"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
+  const applyMutation = useMutation({
+    mutationFn: () => entities.TaskApplication.create({
+      task_id: taskId,
+      applicant_email: currentUser.email,
+      applicant_name: currentUser.full_name || currentUser.email,
+      applicant_id: currentUser.id,
+      status: 'pending',
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['myApplication', taskId, currentUser?.email] });
+      toast.success('Interesse gesendet! Der Auftraggeber wird benachrichtigt.');
+    },
+    onError: (err) => toast.error(err.message || 'Fehler beim Senden.'),
+  });
+
+  const withdrawMutation = useMutation({
+    mutationFn: () => entities.TaskApplication.delete(myApplication.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['myApplication', taskId, currentUser?.email] });
+      toast.success('Interesse zurückgezogen.');
+    },
+  });
+
+  const handleMarkComplete = () => {
+    if (task.status !== 'in_bearbeitung') { toast.error('Der Auftrag muss zuerst in Bearbeitung sein.'); return; }
+    updateMutation.mutate({ id: task.id, data: { status: 'erledigt' } });
+    toast.success('Auftrag als erledigt markiert!');
+  };
+  const handleStartWork = () => {
+    if (task.status !== 'angenommen') { toast.error('Der Auftrag muss zuerst angenommen sein.'); return; }
+    updateMutation.mutate({ id: task.id, data: { status: 'in_bearbeitung' } });
+    toast.success('Status aktualisiert!');
+  };
+
+  if (isLoading) return (
+    <div className="flex items-center justify-center min-h-[50vh]">
+      <Loader2 className="w-8 h-8 animate-spin text-primary" />
+    </div>
+  );
   if (!task) return (
     <div className="text-center py-20">
       <p className="text-muted-foreground">Auftrag nicht gefunden.</p>
@@ -43,28 +94,11 @@ export default function TaskDetail() {
   const category = CATEGORIES.find(c => c.value === task.category);
   const status = STATUS_CONFIG[task.status] || STATUS_CONFIG.offen;
   const priceType = PRICE_TYPES.find(p => p.value === task.price_type);
-  const paymentMethod = PAYMENT_METHODS.find(p => p.value === task.payment_method);
   const isOwner = currentUser?.email === task.created_by;
   const isAssigned = currentUser?.email === task.assigned_to;
   const canSeeContact = isOwner || isAssigned;
-
-  const handleAcceptTask = async () => {
-    if (isGuest) { navigate('/login', { state: { from: `/auftrag/${taskId}` } }); return; }
-    if (isOwner) { toast.error('Du kannst deinen eigenen Auftrag nicht annehmen.'); return; }
-    if (task.status !== 'offen') { toast.error('Dieser Auftrag ist nicht mehr offen.'); return; }
-    updateMutation.mutate({ id: task.id, data: { status: 'angenommen', assigned_to: currentUser.email, assigned_to_name: currentUser.full_name } });
-    toast.success('Auftrag angenommen!');
-  };
-  const handleMarkComplete = () => {
-    if (!isOwner) { toast.error('Nur der Auftraggeber kann den Auftrag als erledigt markieren.'); return; }
-    if (task.status !== 'in_bearbeitung') { toast.error('Der Auftrag muss zuerst in Bearbeitung sein.'); return; }
-    updateMutation.mutate({ id: task.id, data: { status: 'erledigt' } }); toast.success('Auftrag als erledigt markiert!');
-  };
-  const handleStartWork = () => {
-    if (!isAssigned) { toast.error('Nur der zugewiesene Helfer kann die Arbeit starten.'); return; }
-    if (task.status !== 'angenommen') { toast.error('Der Auftrag muss zuerst angenommen sein.'); return; }
-    updateMutation.mutate({ id: task.id, data: { status: 'in_bearbeitung' } }); toast.success('Status aktualisiert!');
-  };
+  const hasApplied = !!myApplication && myApplication.status === 'pending';
+  const isAccepted = myApplication?.status === 'accepted';
 
   const formatPrice = () => {
     if (task.price_type === 'verhandlungsbasis') return 'Verhandlungsbasis';
@@ -115,29 +149,68 @@ export default function TaskDetail() {
       </div>
 
       <Card className="mb-6">
-        <CardContent className="p-5 flex items-center justify-between">
+        <CardContent className="p-5 flex items-center justify-between flex-wrap gap-4">
           <div>
             <p className="text-sm text-muted-foreground">{priceType?.label || 'Preis'}</p>
             <p className="text-2xl font-bold text-primary">{formatPrice()}</p>
-            {paymentMethod && (
-              <p className="text-xs text-muted-foreground mt-1">{paymentMethod.icon} {paymentMethod.label}</p>
-            )}
+            <p className="text-xs text-muted-foreground mt-1">🤝 Zahlungsart nach Vereinbarung</p>
           </div>
-          {task.status === 'offen' && !isOwner && (
-            <Button size="lg" className="rounded-xl h-12 px-6" onClick={handleAcceptTask} disabled={updateMutation.isPending}>
-              <CheckCircle className="w-5 h-5 mr-2" /> Auftrag annehmen
-            </Button>
+
+          {/* Helfer: Interesse zeigen / zurückziehen */}
+          {task.status === 'offen' && !isOwner && !isAssigned && (
+            <>
+              {!myApplication ? (
+                <Button
+                  size="lg"
+                  className="rounded-xl h-12 px-6"
+                  onClick={() => {
+                    if (isGuest) { navigate('/login', { state: { from: `/auftrag/${taskId}` } }); return; }
+                    applyMutation.mutate();
+                  }}
+                  disabled={applyMutation.isPending}>
+                  {applyMutation.isPending
+                    ? <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    : <Heart className="w-5 h-5 mr-2" />}
+                  Interesse zeigen
+                </Button>
+              ) : hasApplied ? (
+                <div className="flex flex-col items-end gap-1.5">
+                  <span className="text-sm text-emerald-600 font-semibold">✓ Interesse gesendet</span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-muted-foreground h-8 rounded-xl"
+                    onClick={() => withdrawMutation.mutate()}
+                    disabled={withdrawMutation.isPending}>
+                    <HeartOff className="w-4 h-4 mr-1" /> Zurückziehen
+                  </Button>
+                </div>
+              ) : isAccepted ? (
+                <Button
+                  size="lg"
+                  className="rounded-xl h-12 px-6"
+                  onClick={() => navigate(`/chat/${task.id}`)}>
+                  <MessageCircle className="w-5 h-5 mr-2" /> Chat öffnen
+                </Button>
+              ) : null}
+            </>
           )}
+
+          {/* Helfer: Arbeit starten */}
           {task.status === 'angenommen' && isAssigned && (
             <Button size="lg" className="rounded-xl h-12 px-6" onClick={handleStartWork} disabled={updateMutation.isPending}>
               Arbeit starten
             </Button>
           )}
+
+          {/* Auftraggeber: Erledigt markieren */}
           {task.status === 'in_bearbeitung' && isOwner && (
             <Button size="lg" className="rounded-xl h-12 px-6" onClick={handleMarkComplete} disabled={updateMutation.isPending}>
               Als erledigt markieren
             </Button>
           )}
+
+          {/* Bewertung */}
           {task.status === 'erledigt' && (isOwner || isAssigned) && (
             <Button size="lg" variant="outline" className="rounded-xl h-12 px-6" onClick={() => setShowReviewForm(true)}>
               Bewertung abgeben
@@ -184,7 +257,7 @@ export default function TaskDetail() {
               <p className="text-xs text-muted-foreground">Auftraggeber</p>
             </div>
           </div>
-          {!isOwner && task.status !== 'offen' && (
+          {isAssigned && task.status !== 'offen' && (
             <Button variant="outline" className="rounded-xl" onClick={() => navigate(`/chat/${task.id}`)}>
               <MessageCircle className="w-4 h-4 mr-2" /> Nachricht
             </Button>

@@ -64,6 +64,7 @@ export const entities = {
   Task: makeEntity('tasks'),
   Review: makeEntity('reviews'),
   ChatMessage: makeEntity('messages'),
+  TaskApplication: makeEntity('task_applications'),
 };
 
 // ── File upload via Supabase Storage ──────────────────────────────────────────

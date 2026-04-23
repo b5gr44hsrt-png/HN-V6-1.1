@@ -24,6 +24,7 @@ import Kontakt from '@/pages/Kontakt';
 import Einstellungen from '@/pages/Einstellungen';
 import LoginRegister from '@/pages/LoginRegister';
 import ResetPassword from '@/pages/ResetPassword';
+import PublicProfile from '@/pages/PublicProfile';
 
 function App() {
   return (
@@ -54,6 +55,7 @@ function App() {
                   <Route path="/chat/:taskId" element={<Chat />} />
                   <Route path="/profil" element={<Profile />} />
                   <Route path="/profil/bearbeiten" element={<EditProfile />} />
+                  <Route path="/profil/:userId" element={<PublicProfile />} />
                   <Route path="/preise" element={<Pricing />} />
                   <Route path="/einstellungen" element={<Einstellungen />} />
                 </Route>

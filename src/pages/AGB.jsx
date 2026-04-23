@@ -59,11 +59,6 @@ export default function AGB() {
               zwischen Nutzern sowie ein Bewertungssystem.
             </li>
           </ul>
-          <p className="mt-2 text-xs bg-muted px-3 py-2 rounded-lg">
-            <strong className="text-foreground">Hinweis (Demo-Version):</strong> Die aktuelle Version der Plattform
-            ist ein technischer Prototyp. Alle Daten werden lokal im Browser gespeichert.
-            Echte Zahlungsverarbeitung ist noch nicht aktiv.
-          </p>
         </section>
 
         <section>

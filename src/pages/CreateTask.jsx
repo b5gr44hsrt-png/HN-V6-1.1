@@ -1,28 +1,32 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { entities, integrations } from '@/api/localStore';
 import { useAuth } from '@/lib/AuthContext';
 import { useMutation } from '@tanstack/react-query';
 import { Button, Input, Textarea, Label, Card, CardContent, CardHeader, CardTitle, Switch, NativeSelect } from '@/components/ui/index';
-import { ArrowLeft, Upload, Loader2, Zap } from 'lucide-react';
-import { CATEGORIES, PRICE_TYPES, PAYMENT_METHODS } from '@/lib/constants';
+import { ArrowLeft, Upload, Loader2, Zap, X } from 'lucide-react';
+import { CATEGORIES, PRICE_TYPES } from '@/lib/constants';
 import { toast } from 'sonner';
 
 const initialForm = {
   title: '', description: '', category: 'garten', price_type: 'festpreis',
-  price_amount: '', payment_method: 'bar', is_urgent: false, location_district: '', location_address: '',
+  price_amount: '', is_urgent: false, location_district: '', location_address: '',
   date_needed: '', time_slot: '', image_urls: [],
 };
 
 export default function CreateTask() {
   const navigate = useNavigate();
-  const { user, isGuest, isLoading } = useAuth();
+  const { user, isGuest, isLoading, updateUser, refresh } = useAuth();
 
   useEffect(() => {
     if (!isLoading && isGuest) {
       navigate('/login', { state: { from: '/auftrag-erstellen' } });
     }
   }, [isGuest, isLoading, navigate]);
+
+  useEffect(() => {
+    refresh().catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [form, setForm] = useState(initialForm);
   const [uploading, setUploading] = useState(false);
 
@@ -48,7 +52,12 @@ export default function CreateTask() {
       const loc = user?.location_lat ? { location_lat: user.location_lat, location_lng: user.location_lng } : {};
       return entities.Task.create({ ...data, ...loc, creator_name: user?.full_name || 'Anonym', creator_phone: user?.phone || '', created_by: user?.email || '' });
     },
-    onSuccess: (task) => {
+    onSuccess: async (task) => {
+      if (form.is_urgent && (user?.boost_credits ?? 0) > 0) {
+        try {
+          await updateUser({ boost_credits: (user.boost_credits || 0) - 1 });
+        } catch {}
+      }
       toast.success('Auftrag erstellt!');
       navigate(`/auftrag/${task.id}`);
     },
@@ -106,8 +115,14 @@ export default function CreateTask() {
           <CardContent>
             <div className="flex flex-wrap gap-3">
               {form.image_urls.map((url, i) => (
-                <div key={i} className="w-24 h-24 rounded-xl overflow-hidden border border-border">
+                <div key={i} className="relative w-24 h-24 rounded-xl overflow-hidden border border-border">
                   <img src={url} alt="" className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => updateField('image_urls', form.image_urls.filter((_, j) => j !== i))}
+                    className="absolute -top-2 -right-2 w-6 h-6 bg-destructive text-white rounded-full flex items-center justify-center shadow">
+                    <X className="w-3 h-3" />
+                  </button>
                 </div>
               ))}
               <label className="w-24 h-24 rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 cursor-pointer hover:border-primary transition-colors">
@@ -136,12 +151,9 @@ export default function CreateTask() {
                   onChange={e => updateField('price_amount', e.target.value)} className="mt-1.5 rounded-xl h-12 text-base" />
               </div>
             )}
-            <div>
-              <Label>Zahlungsart</Label>
-              <NativeSelect value={form.payment_method} onValueChange={v => updateField('payment_method', v)} className="mt-1.5 h-12 rounded-xl">
-                {PAYMENT_METHODS.map(pm => <option key={pm.value} value={pm.value}>{pm.icon} {pm.label}</option>)}
-              </NativeSelect>
-            </div>
+            <p className="text-sm text-muted-foreground bg-secondary rounded-xl px-4 py-3">
+              🤝 Die Zahlungsart wird direkt zwischen Auftraggeber und Helfer vereinbart.
+            </p>
           </CardContent>
         </Card>
 
@@ -182,10 +194,29 @@ export default function CreateTask() {
                 </div>
                 <div>
                   <p className="font-semibold text-sm">Express / Sofort-Hilfe</p>
-                  <p className="text-xs text-muted-foreground">Wird besonders hervorgehoben</p>
+                  {(user?.boost_credits ?? 0) > 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Wird besonders hervorgehoben · {user.boost_credits} Credit{user.boost_credits !== 1 ? 's' : ''} verfügbar
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Boost-Credit erforderlich –{' '}
+                      <Link to="/preise" className="text-primary underline">Jetzt kaufen →</Link>
+                    </p>
+                  )}
                 </div>
               </div>
-              <Switch checked={form.is_urgent} onCheckedChange={v => updateField('is_urgent', v)} />
+              <Switch
+                checked={form.is_urgent}
+                onCheckedChange={v => {
+                  if (v && (user?.boost_credits ?? 0) === 0) {
+                    toast.error('Du benötigst einen Boost-Credit. Jetzt unter Preise kaufen.');
+                    return;
+                  }
+                  updateField('is_urgent', v);
+                }}
+                disabled={(user?.boost_credits ?? 0) === 0}
+              />
             </div>
           </CardContent>
         </Card>

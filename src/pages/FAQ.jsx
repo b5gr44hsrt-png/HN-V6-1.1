@@ -31,7 +31,7 @@ const FAQS = [
     category: 'Datenschutz & Sicherheit',
     items: [
       { q: 'Wer sieht meine Telefonnummer?', a: 'Deine Telefonnummer ist nur für den jeweiligen Auftragspartner sichtbar – und erst nach Annahme des Auftrags.' },
-      { q: 'Wie werden meine Daten gespeichert?', a: 'In der aktuellen Demo-Version werden Daten lokal in deinem Browser (localStorage) gespeichert.' },
+      { q: 'Wie werden meine Daten gespeichert?', a: 'Deine Daten werden sicher in unserer Cloud-Datenbank (Supabase) gespeichert und sind durch moderne Verschlüsselung sowie Zugriffskontrollen geschützt.' },
     ],
   },
 ];

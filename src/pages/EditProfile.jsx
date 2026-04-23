@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { integrations, requestLocation } from '@/api/localStore';
 import { Button, Input, Textarea, Label, Card, CardContent, CardHeader, CardTitle, Badge } from '@/components/ui/index';
-import { ArrowLeft, Upload, Loader2, X, MapPin, LocateFixed } from 'lucide-react';
+import { ArrowLeft, Upload, Loader2, X, MapPin, LocateFixed, Plus } from 'lucide-react';
 import { SKILLS_OPTIONS } from '@/lib/constants';
 import { toast } from 'sonner';
 
@@ -13,6 +13,7 @@ export default function EditProfile() {
   const [saving, setSaving]       = useState(false);
   const [uploading, setUploading] = useState(false);
   const [locating, setLocating]   = useState(false);
+  const [customSkill, setCustomSkill] = useState('');
   const [form, setForm]           = useState({
     bio: '', skills: [], profile_image: '', location_district: '', phone: '',
   });
@@ -46,6 +47,14 @@ export default function EditProfile() {
 
   const toggleSkill = s => setForm(p => ({ ...p, skills: p.skills.includes(s) ? p.skills.filter(x => x !== s) : [...p.skills, s] }));
 
+  const addCustomSkill = () => {
+    const trimmed = customSkill.trim().slice(0, 50);
+    if (!trimmed) return;
+    if (form.skills.includes(trimmed)) { toast.error('Diese Fähigkeit ist bereits vorhanden.'); return; }
+    setForm(p => ({ ...p, skills: [...p.skills, trimmed] }));
+    setCustomSkill('');
+  };
+
   const handleSave = async () => {
     setSaving(true);
     await updateUser(form);
@@ -67,16 +76,26 @@ export default function EditProfile() {
           <CardContent>
             <div className="flex items-center gap-4">
               {form.profile_image ? (
-                <div className="relative">
-                  <img src={form.profile_image} alt="" className="w-20 h-20 rounded-2xl object-cover" />
-                  <button onClick={() => setForm(p => ({ ...p, profile_image: '' }))}
-                    className="absolute -top-2 -right-2 w-6 h-6 bg-destructive text-white rounded-full flex items-center justify-center">
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
+                <>
+                  <div className="relative">
+                    <img src={form.profile_image} alt="" className="w-20 h-20 rounded-2xl object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setForm(p => ({ ...p, profile_image: '' }))}
+                      className="absolute -top-2 -right-2 w-6 h-6 bg-destructive text-white rounded-full flex items-center justify-center shadow">
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <label className="flex items-center gap-2 cursor-pointer text-sm text-primary hover:underline">
+                    {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                    Bild ändern
+                    <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                  </label>
+                </>
               ) : (
                 <label className="w-20 h-20 rounded-2xl border-2 border-dashed border-border flex flex-col items-center justify-center cursor-pointer hover:border-primary transition-colors">
                   {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5 text-muted-foreground" />}
+                  <span className="text-[10px] text-muted-foreground mt-1">Foto</span>
                   <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
                 </label>
               )}
@@ -122,14 +141,47 @@ export default function EditProfile() {
 
         <Card>
           <CardHeader><CardTitle className="text-lg">Fähigkeiten & Qualifikationen</CardTitle></CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-2">
-              {SKILLS_OPTIONS.map(skill => (
-                <Badge key={skill} variant={form.skills.includes(skill) ? 'default' : 'outline'}
-                  className="cursor-pointer text-sm py-1.5 px-3 rounded-xl" onClick={() => toggleSkill(skill)}>
-                  {skill}
-                </Badge>
-              ))}
+          <CardContent className="space-y-4">
+            {form.skills.filter(s => !SKILLS_OPTIONS.includes(s)).length > 0 && (
+              <div>
+                <p className="text-xs text-muted-foreground mb-2">Eigene Fähigkeiten (klicken zum Entfernen)</p>
+                <div className="flex flex-wrap gap-2">
+                  {form.skills.filter(s => !SKILLS_OPTIONS.includes(s)).map(skill => (
+                    <Badge key={skill} variant="default"
+                      className="cursor-pointer text-sm py-1.5 px-3 rounded-xl gap-1.5"
+                      onClick={() => toggleSkill(skill)}>
+                      {skill} <X className="w-3 h-3" />
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div>
+              <p className="text-xs text-muted-foreground mb-2">Vordefinierte Fähigkeiten auswählen</p>
+              <div className="flex flex-wrap gap-2">
+                {SKILLS_OPTIONS.map(skill => (
+                  <Badge key={skill} variant={form.skills.includes(skill) ? 'default' : 'outline'}
+                    className="cursor-pointer text-sm py-1.5 px-3 rounded-xl" onClick={() => toggleSkill(skill)}>
+                    {skill}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground mb-2">Eigene Fähigkeit hinzufügen</p>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="z.B. Buchführung, Fotografie..."
+                  value={customSkill}
+                  onChange={e => setCustomSkill(e.target.value.slice(0, 50))}
+                  onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addCustomSkill())}
+                  className="rounded-xl h-11"
+                  maxLength={50}
+                />
+                <Button type="button" variant="outline" className="rounded-xl h-11 px-3 shrink-0" onClick={addCustomSkill}>
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>

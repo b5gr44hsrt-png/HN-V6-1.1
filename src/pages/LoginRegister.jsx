@@ -1,4 +1,6 @@
 import { useState } from 'react';
+
+const APP_VERSION = 'HN-V5-23.04-1.5';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { Button, Input, Label, Card, CardContent } from '@/components/ui/index';
@@ -392,6 +394,11 @@ function FooterLinks() {
         <Link to="/" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
           Zurück zur Startseite
         </Link>
+      </div>
+      <div className="text-center mt-5">
+        <span className="inline-block text-[10px] font-mono text-muted-foreground/50 bg-muted px-2 py-0.5 rounded-full border border-border/40 select-none">
+          {APP_VERSION}
+        </span>
       </div>
     </>
   );
