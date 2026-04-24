@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-const APP_VERSION = 'HN-V5-23.04-1.5';
+const APP_VERSION = 'HN-V5-23.04-1.6';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { Button, Input, Label, Card, CardContent } from '@/components/ui/index';
