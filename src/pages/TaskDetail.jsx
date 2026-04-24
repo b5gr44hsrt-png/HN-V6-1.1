@@ -21,10 +21,7 @@ export default function TaskDetail() {
 
   const { data: task, isLoading } = useQuery({
     queryKey: ['task', taskId],
-    queryFn: async () => {
-      const items = await entities.Task.filter({ id: taskId });
-      return items[0] || null;
-    },
+    queryFn: () => entities.Task.get(taskId),
   });
 
   // Eigene Bewerbung laden

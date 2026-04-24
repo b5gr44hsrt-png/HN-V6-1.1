@@ -4,13 +4,19 @@ import { Button, Card, CardContent } from '@/components/ui/index';
 import { Zap, Star, Crown, CheckCircle, ArrowLeft, Loader2 } from 'lucide-react';
 import { pricing } from '@/api/localStore';
 import { useAuth } from '@/lib/AuthContext';
+import { supabase } from '@/lib/supabase';
 import { toast } from 'sonner';
 
-async function startCheckout({ plan, userId, email }) {
+async function startCheckout({ plan }) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error('Nicht eingeloggt');
   const res = await fetch('/api/stripe/checkout', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ plan, userId, email }),
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${session.access_token}`,
+    },
+    body: JSON.stringify({ plan }),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error ?? 'Checkout fehlgeschlagen');
@@ -40,7 +46,7 @@ export default function Pricing() {
     }
     setLoading(plan);
     try {
-      const url = await startCheckout({ plan, userId: user.id, email: user.email });
+      const url = await startCheckout({ plan });
       window.location.href = url;
     } catch (err) {
       toast.error(err.message);

@@ -1,10 +1,17 @@
 // POST /api/stripe/checkout
-// Body: { plan: 'pro' | 'premium' | 'boost', userId: string, email: string }
+// Header: Authorization: Bearer <supabase-access-token>
+// Body: { plan: 'pro' | 'premium' | 'boost' }
 // Returns: { url: string }
 
 import Stripe from 'stripe';
+import { createClient } from '@supabase/supabase-js';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+
+const supabaseAdmin = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
 
 const PLANS = {
   pro: {
@@ -29,10 +36,20 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { plan, userId, email } = req.body ?? {};
+  // Verify the caller's identity via Supabase JWT — never trust the body for this
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Nicht autorisiert' });
+  }
+  const token = authHeader.slice(7);
+  const { data: { user }, error: authError } = await supabaseAdmin.auth.getUser(token);
+  if (authError || !user) {
+    return res.status(401).json({ error: 'Ungültiges oder abgelaufenes Token' });
+  }
 
-  if (!plan || !userId || !email) {
-    return res.status(400).json({ error: 'plan, userId und email sind erforderlich' });
+  const { plan } = req.body ?? {};
+  if (!plan) {
+    return res.status(400).json({ error: 'plan ist erforderlich' });
   }
 
   const config = PLANS[plan];
@@ -40,6 +57,8 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: `Unbekannter Plan: ${plan}` });
   }
 
+  const userId = user.id;
+  const email = user.email;
   const origin = req.headers.origin || process.env.VITE_APP_URL || 'https://hilfe-nebenan.de';
 
   const sessionParams = {

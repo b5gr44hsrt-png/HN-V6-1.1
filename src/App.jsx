@@ -1,8 +1,8 @@
 import { Toaster } from 'sonner';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClientInstance } from '@/lib/query-client';
-import { BrowserRouter as Router, Route, Routes, Navigate, Link } from 'react-router-dom';
-import { AuthProvider } from '@/lib/AuthContext';
+import { BrowserRouter as Router, Route, Routes, Navigate, Outlet, Link } from 'react-router-dom';
+import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import Layout from '@/components/Layout';
 import CookieBanner from '@/components/CookieBanner';
 import Home from '@/pages/Home';
@@ -25,6 +25,13 @@ import Einstellungen from '@/pages/Einstellungen';
 import LoginRegister from '@/pages/LoginRegister';
 import ResetPassword from '@/pages/ResetPassword';
 import PublicProfile from '@/pages/PublicProfile';
+
+function ProtectedRoute() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  return <Outlet />;
+}
 
 function App() {
   return (
@@ -49,15 +56,18 @@ function App() {
                 <Route element={<Layout />}>
                   <Route path="/" element={<Home />} />
                   <Route path="/auftraege" element={<TaskList />} />
-                  <Route path="/auftrag-erstellen" element={<CreateTask />} />
                   <Route path="/auftrag/:id" element={<TaskDetail />} />
-                  <Route path="/nachrichten" element={<Messages />} />
-                  <Route path="/chat/:taskId" element={<Chat />} />
-                  <Route path="/profil" element={<Profile />} />
-                  <Route path="/profil/bearbeiten" element={<EditProfile />} />
                   <Route path="/profil/:userId" element={<PublicProfile />} />
                   <Route path="/preise" element={<Pricing />} />
-                  <Route path="/einstellungen" element={<Einstellungen />} />
+                  {/* Protected routes — require login */}
+                  <Route element={<ProtectedRoute />}>
+                    <Route path="/auftrag-erstellen" element={<CreateTask />} />
+                    <Route path="/nachrichten" element={<Messages />} />
+                    <Route path="/chat/:taskId" element={<Chat />} />
+                    <Route path="/profil" element={<Profile />} />
+                    <Route path="/profil/bearbeiten" element={<EditProfile />} />
+                    <Route path="/einstellungen" element={<Einstellungen />} />
+                  </Route>
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

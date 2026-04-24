@@ -29,7 +29,8 @@ export default function ReviewForm({ task, currentUser, onClose }) {
   const createReview = useMutation({
     mutationFn: (data) => entities.Review.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries();
+      queryClient.invalidateQueries({ queryKey: ['pubReviews'] });
+      queryClient.invalidateQueries({ queryKey: ['publicProfileReviews'] });
       toast.success('Bewertung abgegeben!');
       onClose();
     },

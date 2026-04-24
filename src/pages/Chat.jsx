@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { entities } from '@/api/localStore';
+import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Avatar, AvatarFallback } from '@/components/ui/index';
@@ -27,8 +28,21 @@ export default function Chat() {
   const { data: messages = [], isLoading } = useQuery({
     queryKey: ['messages', taskId],
     queryFn: () => entities.ChatMessage.filter({ task_id: taskId }, 'created_date', 200),
-    refetchInterval: 3000,
   });
+
+  // Realtime subscription: invalidate cache when a new message arrives
+  useEffect(() => {
+    if (!taskId) return;
+    const channel = supabase
+      .channel(`messages:${taskId}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'messages', filter: `task_id=eq.${taskId}` },
+        () => { queryClient.invalidateQueries({ queryKey: ['messages', taskId] }); }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [taskId, queryClient]);
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
 

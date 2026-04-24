@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Card, CardContent, Badge } from '@/components/ui/index';
 import { MapPin, Clock, Zap } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, isValid } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { CATEGORIES, STATUS_CONFIG, PRICE_TYPES } from '@/lib/constants';
 import { cn } from '@/lib/utils';
@@ -59,7 +59,7 @@ export default function TaskCard({ task }) {
             <span className="flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5" /> {task.location_district}
             </span>
-            {task.date_needed && (
+            {task.date_needed && isValid(new Date(task.date_needed)) && (
               <span className="flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5" />
                 {format(new Date(task.date_needed), 'd. MMM yyyy', { locale: de })}

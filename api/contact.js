@@ -5,6 +5,15 @@ import { Resend } from 'resend';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
+function escHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
+
 const TOPIC_LABELS = {
   allgemein: 'Allgemeine Frage',
   technisch: 'Technisches Problem',
@@ -30,12 +39,12 @@ export default async function handler(req, res) {
       subject: `[Kontaktformular] ${topicLabel} – ${name}`,
       html: `
         <h2>Neue Kontaktanfrage über HilfeNebenan</h2>
-        <p><strong>Name:</strong> ${name}</p>
-        <p><strong>E-Mail:</strong> <a href="mailto:${email}">${email}</a></p>
-        <p><strong>Thema:</strong> ${topicLabel}</p>
+        <p><strong>Name:</strong> ${escHtml(name)}</p>
+        <p><strong>E-Mail:</strong> <a href="mailto:${escHtml(email)}">${escHtml(email)}</a></p>
+        <p><strong>Thema:</strong> ${escHtml(topicLabel)}</p>
         <hr />
         <p><strong>Nachricht:</strong></p>
-        <p>${message.replace(/\n/g, '<br>')}</p>
+        <p>${escHtml(message).replace(/\n/g, '<br>')}</p>
       `,
     });
     return res.status(200).json({ success: true });

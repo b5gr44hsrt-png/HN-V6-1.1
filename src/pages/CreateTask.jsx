@@ -26,7 +26,7 @@ export default function CreateTask() {
 
   useEffect(() => {
     refresh().catch(() => {});
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [refresh]);
   const [form, setForm] = useState(initialForm);
   const [uploading, setUploading] = useState(false);
 

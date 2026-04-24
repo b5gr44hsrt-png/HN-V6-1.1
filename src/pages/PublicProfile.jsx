@@ -26,31 +26,16 @@ export default function PublicProfile() {
     enabled: !!userId,
   });
 
-  const { data: reviews = [] } = useQuery({
-    queryKey: ['publicProfileReviews', profile?.full_name],
+  const { data: reviewsByProfile = [] } = useQuery({
+    queryKey: ['pubReviews', userId],
     queryFn: async () => {
       const { data } = await supabase
         .from('reviews')
         .select('*')
-        .eq('reviewed_email', profile.full_name) // fallback; besser über email
+        .eq('reviewed_user_id', userId)
         .order('created_date', { ascending: false })
         .limit(10);
       return data ?? [];
-    },
-    enabled: false, // Reviews werden über email geladen, s.u.
-  });
-
-  // Reviews laden sobald Profil geladen
-  const { data: reviewsByProfile = [] } = useQuery({
-    queryKey: ['pubReviews', userId],
-    queryFn: async () => {
-      // Suche Reviews die für diesen user_id (als reviewed) sind –
-      // Reviews speichern reviewed_email, wir joinen via auth.users nicht direkt.
-      // Stattdessen: alle Reviews laden und nach applicant_id filtern ist nicht möglich.
-      // Wir nutzen daher die E-Mail, die aber nicht öffentlich ist.
-      // Sicherere Variante: Supabase-Funktion oder Edge-Function.
-      // Für jetzt: gibt leere Liste zurück (Reviews werden in eigenem Profil angezeigt).
-      return [];
     },
     enabled: !!profile,
   });

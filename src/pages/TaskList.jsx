@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { entities, haversineKm, requestLocation } from '@/api/localStore';
 import { useAuth } from '@/lib/AuthContext';
 import { Input, Button, Switch, Label, NativeSelect, Skeleton } from '@/components/ui/index';
@@ -13,8 +14,8 @@ const RADIUS_OPTIONS = [2, 5, 10, 25, 50];
 
 export default function TaskList() {
   const { user, updateUser } = useAuth();
-  const urlParams = new URLSearchParams(window.location.search);
-  const initialCategory = urlParams.get('kategorie') || 'all';
+  const [searchParams] = useSearchParams();
+  const initialCategory = searchParams.get('kategorie') || 'all';
 
   const [searchQuery, setSearchQuery]           = useState('');
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);

@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 
 const AuthContext = createContext();
@@ -59,11 +59,7 @@ export const AuthProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      const u = await fetchUser(session?.user ?? null);
-      setUser(u);
-      setIsLoading(false);
-    });
+    let initialized = false;
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_IN' && session?.user) {
@@ -71,6 +67,19 @@ export const AuthProvider = ({ children }) => {
       }
       const u = await fetchUser(session?.user ?? null);
       setUser(u);
+      if (!initialized) {
+        initialized = true;
+        setIsLoading(false);
+      }
+    });
+
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!initialized) {
+        const u = await fetchUser(session?.user ?? null);
+        setUser(u);
+        setIsLoading(false);
+        initialized = true;
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -119,16 +128,15 @@ export const AuthProvider = ({ children }) => {
     if (!authUser) throw new Error('Nicht eingeloggt');
     const { error } = await supabase.from('profiles').update(data).eq('id', authUser.id);
     if (error) throw error;
-    const updated = { ...user, ...data };
-    setUser(updated);
-    return updated;
+    setUser(prev => ({ ...prev, ...data }));
+    return data;
   };
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     const { data: { user: authUser } } = await supabase.auth.getUser();
     const u = await fetchUser(authUser);
     setUser(u);
-  };
+  }, []);
 
   const isGuest = !isLoading && !user;
 
