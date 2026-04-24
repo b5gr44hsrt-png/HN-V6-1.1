@@ -13,7 +13,7 @@ async function fetchUser(supabaseUser) {
   return {
     id: supabaseUser.id,
     email: supabaseUser.email,
-    full_name: profile?.full_name ?? supabaseUser.user_metadata?.full_name ?? '',
+    full_name: profile?.full_name ?? supabaseUser.user_metadata?.full_name ?? supabaseUser.user_metadata?.name ?? '',
     bio: profile?.bio ?? '',
     skills: profile?.skills ?? [],
     profile_image: profile?.profile_image ?? '',
@@ -31,6 +31,29 @@ async function fetchUser(supabaseUser) {
   };
 }
 
+async function ensureProfile(supabaseUser) {
+  const { data: existing } = await supabase
+    .from('profiles')
+    .select('id')
+    .eq('id', supabaseUser.id)
+    .single();
+  if (existing) return;
+  const meta = supabaseUser.user_metadata ?? {};
+  await supabase.from('profiles').upsert({
+    id: supabaseUser.id,
+    full_name: meta.full_name || meta.name || meta.user_name || '',
+    bio: '',
+    skills: [],
+    profile_image: meta.avatar_url || meta.picture || '',
+    location_district: '',
+    phone: '',
+    is_verified: false,
+    is_pro: false,
+    is_premium: false,
+    boost_credits: 0,
+  });
+}
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -42,7 +65,10 @@ export const AuthProvider = ({ children }) => {
       setIsLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'SIGNED_IN' && session?.user) {
+        await ensureProfile(session.user);
+      }
       const u = await fetchUser(session?.user ?? null);
       setUser(u);
     });
@@ -50,43 +76,24 @@ export const AuthProvider = ({ children }) => {
     return () => subscription.unsubscribe();
   }, []);
 
-  const login = async ({ email, password }) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw { message: error.message };
-    const u = await fetchUser(data.user);
-    setUser(u);
-    return u;
-  };
-
-  const register = async ({ email, password, full_name }) => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name } },
+  const signInWithProvider = async (provider) => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: window.location.origin,
+      },
     });
     if (error) throw { message: error.message };
-    const needsVerification = !data.session;
-    if (data.user) {
-      await supabase.from('profiles').upsert({
-        id: data.user.id,
-        full_name,
-        bio: '',
-        skills: [],
-        profile_image: '',
-        location_district: '',
-        phone: '',
-        is_verified: false,
-        is_pro: false,
-        is_premium: false,
-        boost_credits: 0,
-      });
-      if (!needsVerification) {
-        const u = await fetchUser(data.user);
-        setUser(u);
-        return { user: u, needsVerification: false };
-      }
-    }
-    return { user: null, needsVerification: true };
+  };
+
+  const signInWithMagicLink = async (email) => {
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: {
+        emailRedirectTo: window.location.origin,
+      },
+    });
+    if (error) throw { message: error.message };
   };
 
   const requestPasswordReset = async (email) => {
@@ -123,11 +130,10 @@ export const AuthProvider = ({ children }) => {
     setUser(u);
   };
 
-  // isGuest = not logged in (replaces the old @demo.hn guest concept)
   const isGuest = !isLoading && !user;
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isGuest, login, register, logout, updateUser, refresh, requestPasswordReset }}>
+    <AuthContext.Provider value={{ user, isLoading, isGuest, signInWithProvider, signInWithMagicLink, logout, updateUser, refresh, requestPasswordReset }}>
       {children}
     </AuthContext.Provider>
   );

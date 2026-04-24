@@ -1,214 +1,98 @@
 import { useState } from 'react';
-
-const APP_VERSION = 'HN-V5-23.04-1.6';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { Button, Input, Label, Card, CardContent } from '@/components/ui/index';
-import { Loader2, Mail, Lock, User, Eye, EyeOff, CheckCircle, XCircle, Info, LogIn, ArrowLeft } from 'lucide-react';
+import { Loader2, Mail, CheckCircle, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
-import { requestLocation } from '@/api/localStore';
 
-function PasswordStrength({ password }) {
-  const checks = [
-    { label: 'Mindestens 8 Zeichen', ok: password.length >= 8 },
-    { label: 'Großbuchstabe (A–Z)', ok: /[A-Z]/.test(password) },
-    { label: 'Zahl (0–9)', ok: /[0-9]/.test(password) },
-    { label: 'Sonderzeichen (!@#…)', ok: /[^A-Za-z0-9]/.test(password) },
-  ];
-  const score = checks.filter(c => c.ok).length;
-  const colors = ['bg-red-400', 'bg-orange-400', 'bg-yellow-400', 'bg-green-500'];
+const APP_VERSION = 'HN-V6-0.1';
+
+function GoogleIcon({ className }) {
   return (
-    <div className="mt-2 space-y-1.5">
-      <div className="flex gap-1">
-        {[0, 1, 2, 3].map(i => (
-          <div key={i} className={`h-1 flex-1 rounded-full transition-all ${i < score ? colors[score - 1] : 'bg-muted'}`} />
-        ))}
-      </div>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
-        {checks.map(c => (
-          <span key={c.label} className={`flex items-center gap-1 text-[11px] ${c.ok ? 'text-green-600' : 'text-muted-foreground'}`}>
-            {c.ok ? <CheckCircle className="w-3 h-3 shrink-0" /> : <XCircle className="w-3 h-3 shrink-0" />}
-            {c.label}
-          </span>
-        ))}
-      </div>
-    </div>
+    <svg className={className} viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+    </svg>
   );
 }
 
-// ── E-Mail bestätigen Hinweis ─────────────────────────────────────────────────
-function VerifyEmailHint({ email, onBack }) {
+function GitHubIcon({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
+      <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>
+    </svg>
+  );
+}
+
+function AppleIcon({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="currentColor">
+      <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/>
+    </svg>
+  );
+}
+
+function MagicLinkSent({ email, onBack }) {
   return (
     <div className="text-center">
-      <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
-        <Mail className="w-8 h-8 text-primary" />
+      <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
+        <CheckCircle className="w-8 h-8 text-green-600" />
       </div>
-      <h2 className="text-xl font-bold mb-2">Bitte bestätige deine E-Mail</h2>
-      <p className="text-muted-foreground text-sm mb-1">
-        Wir haben eine Bestätigungs-E-Mail an
-      </p>
+      <h2 className="text-xl font-bold mb-2">Link gesendet!</h2>
+      <p className="text-muted-foreground text-sm mb-1">Wir haben einen Anmelde-Link an</p>
       <p className="font-semibold text-foreground mb-4">{email}</p>
       <p className="text-muted-foreground text-sm mb-6">
-        Klicke auf den Link in der E-Mail, um dein Konto zu aktivieren.
+        Klicke auf den Link in der E-Mail, um dich anzumelden.<br />
         Schau auch im Spam-Ordner nach.
       </p>
       <Button variant="outline" className="rounded-xl w-full" onClick={onBack}>
-        <ArrowLeft className="w-4 h-4 mr-2" /> Zurück zur Anmeldung
+        <ArrowLeft className="w-4 h-4 mr-2" /> Andere Methode wählen
       </Button>
     </div>
   );
 }
 
-// ── Passwort vergessen ────────────────────────────────────────────────────────
-function ForgotPasswordForm({ onBack }) {
-  const { requestPasswordReset } = useAuth();
-  const [email, setEmail] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!email) { toast.error('Bitte gib deine E-Mail ein.'); return; }
-    setLoading(true);
-    try {
-      await requestPasswordReset(email);
-      setSent(true);
-    } catch (err) {
-      toast.error(err.message || 'Fehler beim Senden.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (sent) {
-    return (
-      <div className="text-center">
-        <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
-          <CheckCircle className="w-8 h-8 text-green-600" />
-        </div>
-        <h2 className="text-xl font-bold mb-2">E-Mail gesendet</h2>
-        <p className="text-muted-foreground text-sm mb-1">
-          Wir haben einen Reset-Link an
-        </p>
-        <p className="font-semibold text-foreground mb-4">{email}</p>
-        <p className="text-muted-foreground text-sm mb-6">
-          Klicke auf den Link in der E-Mail, um ein neues Passwort zu setzen.
-          Schau auch im Spam-Ordner nach.
-        </p>
-        <Button variant="outline" className="rounded-xl w-full" onClick={onBack}>
-          <ArrowLeft className="w-4 h-4 mr-2" /> Zurück zur Anmeldung
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <>
-      <div className="mb-6">
-        <button type="button" onClick={onBack} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4">
-          <ArrowLeft className="w-4 h-4" /> Zurück
-        </button>
-        <h2 className="text-lg font-bold">Passwort zurücksetzen</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Gib deine E-Mail ein. Wir schicken dir einen Reset-Link.
-        </p>
-      </div>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <Label htmlFor="reset-email">E-Mail</Label>
-          <div className="relative mt-1.5">
-            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              id="reset-email"
-              type="email"
-              placeholder="max@beispiel.de"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              className="pl-10 h-12 rounded-xl"
-              autoComplete="email"
-            />
-          </div>
-        </div>
-        <Button type="submit" className="w-full h-12 rounded-xl text-base font-semibold" disabled={loading}>
-          {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Reset-Link senden'}
-        </Button>
-      </form>
-    </>
-  );
-}
-
-// ── Haupt-Komponente ──────────────────────────────────────────────────────────
 export default function LoginRegister() {
-  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'forgot' | 'verify'
-  const [loading, setLoading] = useState(false);
-  const [showPw, setShowPw] = useState(false);
-  const [showPw2, setShowPw2] = useState(false);
-  const [registeredEmail, setRegisteredEmail] = useState('');
-  const [form, setForm] = useState({
-    email: '', password: '', password2: '', full_name: '',
-    agb: false, datenschutz: false,
-  });
+  const [mode, setMode] = useState('providers'); // 'providers' | 'magic' | 'sent'
+  const [email, setEmail] = useState('');
+  const [oauthLoading, setOauthLoading] = useState(null);
+  const [magicLoading, setMagicLoading] = useState(false);
+  const { signInWithProvider, signInWithMagicLink } = useAuth();
 
-  const { login, register, isGuest } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const from = location.state?.from || '/';
-
-  const set = (k, v) => setForm(p => ({ ...p, [k]: v }));
-
-  const passwordOk =
-    form.password.length >= 8 &&
-    /[A-Z]/.test(form.password) &&
-    /[0-9]/.test(form.password) &&
-    /[^A-Za-z0-9]/.test(form.password);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!form.email || !form.password) { toast.error('Bitte fülle alle Felder aus.'); return; }
-    if (mode === 'register') {
-      if (!form.full_name) { toast.error('Bitte gib deinen Namen ein.'); return; }
-      if (!passwordOk) { toast.error('Passwort erfüllt nicht die Mindestanforderungen.'); return; }
-      if (form.password !== form.password2) { toast.error('Passwörter stimmen nicht überein.'); return; }
-      if (!form.agb || !form.datenschutz) { toast.error('Bitte stimme den AGB und der Datenschutzerklärung zu.'); return; }
-    }
-    setLoading(true);
+  const handleProvider = async (provider) => {
+    setOauthLoading(provider);
     try {
-      if (mode === 'login') {
-        await login({ email: form.email, password: form.password });
-        navigate(from, { replace: true });
-      } else {
-        const result = await register({ email: form.email, password: form.password, full_name: form.full_name });
-        if (result.needsVerification) {
-          setRegisteredEmail(form.email);
-          setMode('verify');
-        } else {
-          try {
-            const { requestLocation: getLocation } = await import('@/api/localStore');
-            const loc = await getLocation();
-            const { updateUser } = result;
-            if (updateUser) await updateUser({ location_lat: loc.lat, location_lng: loc.lng });
-            toast.success('Konto erstellt und Standort gespeichert!');
-          } catch {
-            toast.success('Konto erfolgreich erstellt!');
-          }
-          navigate(from, { replace: true });
-        }
-      }
+      await signInWithProvider(provider);
+      // browser redirects to provider — no further action needed here
     } catch (err) {
       toast.error(err.message || 'Fehler beim Anmelden.');
-    } finally {
-      setLoading(false);
+      setOauthLoading(null);
     }
   };
 
-  // ── Spezial-Modi ohne Tab-UI ──────────────────────────────────────────────
-  if (mode === 'forgot') {
+  const handleMagicLink = async (e) => {
+    e.preventDefault();
+    if (!email) { toast.error('Bitte gib deine E-Mail ein.'); return; }
+    setMagicLoading(true);
+    try {
+      await signInWithMagicLink(email);
+      setMode('sent');
+    } catch (err) {
+      toast.error(err.message || 'Fehler beim Senden des Links.');
+    } finally {
+      setMagicLoading(false);
+    }
+  };
+
+  if (mode === 'sent') {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="w-full max-w-md">
           <Logo />
           <Card><CardContent className="p-6">
-            <ForgotPasswordForm onBack={() => setMode('login')} />
+            <MagicLinkSent email={email} onBack={() => setMode('providers')} />
           </CardContent></Card>
           <FooterLinks />
         </div>
@@ -216,149 +100,93 @@ export default function LoginRegister() {
     );
   }
 
-  if (mode === 'verify') {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <div className="w-full max-w-md">
-          <Logo />
-          <Card><CardContent className="p-6">
-            <VerifyEmailHint email={registeredEmail} onBack={() => setMode('login')} />
-          </CardContent></Card>
-          <FooterLinks />
-        </div>
-      </div>
-    );
-  }
-
-  // ── Login / Register ──────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <Logo />
 
-        {isGuest && from !== '/' && (
-          <div className="mb-4 p-3 bg-primary/10 border border-primary/20 rounded-xl flex items-start gap-2 text-sm">
-            <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-            <p className="text-primary">
-              Du bist derzeit als Gast angemeldet. Bitte erstelle ein Konto oder melde dich an, um fortzufahren.
-            </p>
-          </div>
-        )}
-
         <Card>
-          <CardContent className="p-6">
-            <div className="flex rounded-xl bg-muted p-1 mb-6">
-              {[
-                { key: 'login', label: 'Anmelden' },
-                { key: 'register', label: 'Registrieren' },
-              ].map(m => (
-                <button key={m.key} type="button" onClick={() => setMode(m.key)}
-                  className={`flex-1 py-2 rounded-lg text-sm font-medium transition-all ${mode === m.key ? 'bg-background shadow text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
-                  {m.label}
-                </button>
-              ))}
+          <CardContent className="p-6 space-y-3">
+            <h2 className="text-center text-lg font-semibold mb-2">Anmelden oder Konto erstellen</h2>
+
+            <button
+              onClick={() => handleProvider('google')}
+              disabled={oauthLoading !== null}
+              className="w-full flex items-center justify-center gap-3 h-12 rounded-xl border border-border hover:bg-muted/60 transition-colors font-medium text-sm disabled:opacity-60"
+            >
+              {oauthLoading === 'google'
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <GoogleIcon className="w-5 h-5 shrink-0" />}
+              Weiter mit Google
+            </button>
+
+            <button
+              onClick={() => handleProvider('github')}
+              disabled={oauthLoading !== null}
+              className="w-full flex items-center justify-center gap-3 h-12 rounded-xl border border-border hover:bg-muted/60 transition-colors font-medium text-sm disabled:opacity-60"
+            >
+              {oauthLoading === 'github'
+                ? <Loader2 className="w-4 h-4 animate-spin" />
+                : <GitHubIcon className="w-5 h-5 shrink-0" />}
+              Weiter mit GitHub
+            </button>
+
+            <button
+              onClick={() => handleProvider('apple')}
+              disabled={oauthLoading !== null}
+              className="w-full flex items-center justify-center gap-3 h-12 rounded-xl bg-black text-white hover:bg-neutral-800 transition-colors font-medium text-sm disabled:opacity-60"
+            >
+              {oauthLoading === 'apple'
+                ? <Loader2 className="w-4 h-4 animate-spin text-white" />
+                : <AppleIcon className="w-5 h-5 shrink-0" />}
+              Weiter mit Apple
+            </button>
+
+            <div className="flex items-center gap-3 py-1">
+              <div className="flex-1 h-px bg-border" />
+              <span className="text-xs text-muted-foreground">oder</span>
+              <div className="flex-1 h-px bg-border" />
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {mode === 'register' && (
+            {mode === 'magic' ? (
+              <form onSubmit={handleMagicLink} className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setMode('providers')}
+                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <ArrowLeft className="w-3 h-3" /> Zurück
+                </button>
                 <div>
-                  <Label htmlFor="full_name">Vollständiger Name *</Label>
+                  <Label htmlFor="magic-email">E-Mail-Adresse</Label>
                   <div className="relative mt-1.5">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input id="full_name" placeholder="Max Mustermann" value={form.full_name}
-                      onChange={e => set('full_name', e.target.value)} className="pl-10 h-12 rounded-xl"
-                      autoComplete="name" />
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                    <Input
+                      id="magic-email"
+                      type="email"
+                      placeholder="max@beispiel.de"
+                      value={email}
+                      onChange={e => setEmail(e.target.value)}
+                      className="pl-10 h-12 rounded-xl"
+                      autoComplete="email"
+                      autoFocus
+                    />
                   </div>
                 </div>
-              )}
-
-              <div>
-                <Label htmlFor="email">E-Mail *</Label>
-                <div className="relative mt-1.5">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input id="email" type="email" placeholder="max@beispiel.de" value={form.email}
-                    onChange={e => set('email', e.target.value)} className="pl-10 h-12 rounded-xl"
-                    autoComplete="email" />
-                </div>
-              </div>
-
-              <div>
-                <Label htmlFor="password">Passwort *</Label>
-                <div className="relative mt-1.5">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input id="password" type={showPw ? 'text' : 'password'} placeholder="••••••••"
-                    value={form.password} onChange={e => set('password', e.target.value)}
-                    className="pl-10 pr-10 h-12 rounded-xl"
-                    autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
-                  <button type="button" onClick={() => setShowPw(p => !p)}
-                    aria-label={showPw ? 'Passwort verbergen' : 'Passwort anzeigen'}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                    {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-                {mode === 'register' && form.password && <PasswordStrength password={form.password} />}
-              </div>
-
-              {mode === 'register' && (
-                <>
-                  <div>
-                    <Label htmlFor="password2">Passwort bestätigen *</Label>
-                    <div className="relative mt-1.5">
-                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                      <Input id="password2" type={showPw2 ? 'text' : 'password'} placeholder="••••••••"
-                        value={form.password2} onChange={e => set('password2', e.target.value)}
-                        className={`pl-10 pr-10 h-12 rounded-xl ${form.password2 && form.password !== form.password2 ? 'border-red-400' : ''}`}
-                        autoComplete="new-password" />
-                      <button type="button" onClick={() => setShowPw2(p => !p)}
-                        aria-label={showPw2 ? 'Passwort verbergen' : 'Passwort anzeigen'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                        {showPw2 ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                    {form.password2 && form.password !== form.password2 && (
-                      <p className="text-xs text-red-500 mt-1">Passwörter stimmen nicht überein.</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-3 pt-1">
-                    <label className="flex items-start gap-3 cursor-pointer">
-                      <input type="checkbox" checked={form.agb} onChange={e => set('agb', e.target.checked)}
-                        className="mt-0.5 w-4 h-4 accent-primary shrink-0" />
-                      <span className="text-xs text-muted-foreground leading-relaxed">
-                        Ich habe die{' '}
-                        <Link to="/agb" target="_blank" className="text-primary underline">AGB</Link>{' '}
-                        gelesen und akzeptiere sie. *
-                      </span>
-                    </label>
-                    <label className="flex items-start gap-3 cursor-pointer">
-                      <input type="checkbox" checked={form.datenschutz} onChange={e => set('datenschutz', e.target.checked)}
-                        className="mt-0.5 w-4 h-4 accent-primary shrink-0" />
-                      <span className="text-xs text-muted-foreground leading-relaxed">
-                        Ich habe die{' '}
-                        <Link to="/datenschutz" target="_blank" className="text-primary underline">Datenschutzerklärung</Link>{' '}
-                        gelesen und stimme der Verarbeitung meiner Daten zu. *
-                      </span>
-                    </label>
-                  </div>
-                </>
-              )}
-
-              {mode === 'login' && (
-                <div className="text-right -mt-1">
-                  <button type="button" onClick={() => setMode('forgot')}
-                    className="text-xs text-primary hover:underline">
-                    Passwort vergessen?
-                  </button>
-                </div>
-              )}
-
-              <Button type="submit" className="w-full h-12 rounded-xl text-base font-semibold gap-2" disabled={loading}>
-                {loading
-                  ? <Loader2 className="w-5 h-5 animate-spin" />
-                  : (<><LogIn className="w-5 h-5" />{mode === 'login' ? 'Anmelden' : 'Konto erstellen'}</>)
-                }
-              </Button>
-            </form>
+                <Button type="submit" className="w-full h-12 rounded-xl font-semibold" disabled={magicLoading}>
+                  {magicLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Magic Link senden'}
+                </Button>
+              </form>
+            ) : (
+              <button
+                onClick={() => setMode('magic')}
+                disabled={oauthLoading !== null}
+                className="w-full flex items-center justify-center gap-3 h-12 rounded-xl border border-border hover:bg-muted/60 transition-colors font-medium text-sm disabled:opacity-60"
+              >
+                <Mail className="w-5 h-5 shrink-0" />
+                Weiter mit E-Mail (ohne Passwort)
+              </button>
+            )}
           </CardContent>
         </Card>
 
